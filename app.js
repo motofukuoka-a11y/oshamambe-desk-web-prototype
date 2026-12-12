@@ -1,0 +1,591 @@
+import {Player} from './player.js';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue} from './schedule.js';
+import {buildPlan,availableDelays,connectionDirection} from './planner.js';
+import {icon} from './icons.js';
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(act,txt,ic='',cls='',attrs='')=>`<button type="button" data-do="${act}" class="${cls}" ${attrs}>${ic?icon(ic):''}${txt}</button>`;
+const opt=(v,s,k)=>`<option value="${esc(v)}" ${v===k?'selected':''}>${esc(s)}</option>`;
+const views={desk:'放送卓',time:'放送予定',mic:'自由放送',wave:'音声素材'};
+const languages={ja:'日本語','ja-en':'日本語 → 英語',en:'英語'};
+const langTag=k=>languages[k]||'音声';
+const mmss=s=>String(Math.floor((s||0)/60))+':'+String(Math.floor((s||0)%60)).padStart(2,'0');
+const route=t=>t.terminal?t.origin+'発 長万部止まり':t.dest+'行き';
+const service=t=>t.num?'特急北斗'+t.num+'号':'普通列車';
+const short=t=>t.time+(t.terminal?'着 ':'発 ')+service(t)+' '+route(t);
+const platOpt=n=>[1,2,3,4].map(x=>opt(x,x+'番',n)).join('');
+const selected=(v,w)=>v===w?'active':'';
+const sessionKey='osh-web-desk.1.'+location.pathname.replace(/index\.html$/,'');
+const q=new SessionQueue();
+let cat,assets,player,trains,config,events=[],view='desk',current,day,offset=0,clockTest=false;
+let prefs={volume:90,rate:1,compress:false},filter='all',search='',toastID,outputLabel='',releaseLock,wakeLock;
+let activeRequest, outputState, nextRepeat=null, repeats=1,interval=5,epoch=0,triggering=false, warmed=new Set(),custom=[],mix=[],mixTitle='',category='',materialSearch='',materialLimit=35;
+const now=()=>Date.now()+offset;
+const conf=()=>config[current];
+const train=()=>trains.get(current);
+const plan=(t,k,lang)=>buildPlan(cat,t.id,k,config,lang);
+function toast(message,error=false){
+  $('toast').textContent=message;
+  $('toast').className=error?'bad':'';
+  $('toast').hidden=false;clearTimeout(toastID);
+  toastID=setTimeout(()=>$('toast').hidden=true,error?8000:3400);
+}
+function warn(msg){
+  $('warn').hidden=!msg;
+  $('warn').innerHTML=msg?esc(msg)+btn('dismiss','閉じる','x','plain'):'';
+}
+function modal(title,body){
+  $('dialogTitle').textContent=title;
+  $('dialogBody').innerHTML=body;
+  if(!$('dialog').open)$('dialog').showModal();
+}
+function close(){ $('dialog').close() }
+function showError(err){
+  if(err?.name==='AbortError')return;
+  const msg=err.message||String(err);
+  if($('dialog').open){
+    let box=$('dialogBody').querySelector('.error');
+    if(!box){box=document.createElement('p');box.className='error';$('dialogBody').append(box)}
+    box.textContent=msg;
+  }else toast(msg,true);
+}
+function remember(){
+  if(clockTest)return;
+  try{sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs}))}
+  catch{warn('このブラウザでは一時保存できません。再読み込みで設定が初期化されます。')}
+}
+function restore(){
+  day=dayKey(now());config=defaults(cat.trains);
+  let old;
+  try{old=JSON.parse(sessionStorage.getItem(sessionKey))}catch{}
+  if(old && old.day===day){
+    for(const t of cat.trains){
+      const c=old.config?.[t.id];
+      if(!c||![1,2,3,4].includes(c.platform)||!Object.hasOwn(languages,c.lang))continue;
+      if(c.delay!==0&&!availableDelays(cat,c.reason).includes(c.delay))continue;
+      if(!c.auto||!c.connections||!c.times)continue;
+      try{gateTimes(t,c.times);config[t.id]=c}catch{}
+    }
+    if(trains.has(old.current))current=old.current;
+    if(old.prefs?.rate>=.7&&old.prefs.rate<=1.3&&old.prefs.volume>=0&&old.prefs.volume<=100)prefs=old.prefs;
+  }
+  rebuild();
+}
+function rebuild(){
+  events=timetable(cat.trains,config,day);warmed.clear();
+}
+function commit(msg){
+  rebuild();
+  // Invalidate a pending selection including connections, even if the label
+  // of the arriving train is unchanged.
+  if(activeRequest && player.busy){
+    const {t,k,signature,event}=activeRequest;
+    let stale;
+    try{stale=JSON.stringify(plan(t,k))!==signature}catch{stale=true}
+    const retimed=event&&!events.some(e=>e.key===event.key&&e.at===event.at&&e.enabled);
+    if(stale || (retimed && outputState==='loading')){
+      if(event&&outputState==='loading')q.claims.delete(event.key);
+      player.stop();
+      warn(stale?'設定変更により、変更前の音声を停止しました。放送内容をご確認ください。':'自動放送の設定が変わったため、変更前の予約を取り消しました。');
+    }
+  }
+  remember();render();if(msg)toast(msg);
+}
+function paintClock(){
+  const iso=jst(now()),d=new Date(iso);
+  $('date').textContent=(clockTest?'確認用 ':'')+String(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日（'+'日月火水木金土'[d.getUTCDay()]+'）JST';
+  $('time').textContent=iso.slice(11,19);
+  $('time').classList.toggle('amber',clockTest);
+}
+function output(s){
+  outputState=s.state;
+  const busy=['loading','playing'].includes(s.state);
+  document.body.classList.toggle('onair',busy);
+  $('dialogStop').hidden=!busy;
+  $('meters').classList.toggle('hot',s.state==='playing');
+  $('mode').textContent=({loading:'音声を準備中',playing:'再生中',error:'音声エラー'})[s.state]||'再生待機中';
+  const name=busy?outputLabel:s.message|| (nextRepeat?'繰り返し待機中　'+jst(nextRepeat.at).slice(11,19):q.armed?'自動放送を待機中':'放送する案内を選択');
+  if($('playing').textContent!==name)$('playing').textContent=name;
+  $('progressBox').hidden=!busy;
+  $('progress').value=s.duration?s.elapsed/s.duration:0;
+  $('counter').textContent=mmss(s.elapsed)+' / '+mmss(s.duration);
+}
+function paintUpcoming(){
+  const n=now(),e=events.find(x=>x.enabled&&!q.claims.has(x.key)&&x.at>=(q.armed?Math.max(n-120000,q.after+1):n));
+  const html=e?`<span class="numeric">${e.time}</span> ${service(e.train)} <span>${labels[e.kind]}</span>`:'本日の予定はありません';
+  if($('next').innerHTML!==html)$('next').innerHTML=html;
+  $('upcoming').dataset.train=e?.train.id||'';
+  $('upcoming').title=e?e.train.label+' / '+labels[e.kind]:'放送予定を表示';
+}
+function armUI(){
+  $('arm').innerHTML=icon('power')+(q.armed?'自動放送 ON':'自動放送を開始');
+  $('arm').classList.toggle('live',q.armed);
+  $('notice').textContent=(clockTest?'確認用の時計で動作中 ／ ':'試作版 ／ ')+(q.armed?'自動放送中・画面を開いたままにしてください':'この端末で再生');
+  if(!player.busy)output({state:'idle'});
+  paintUpcoming();
+}
+async function keepAwake(){
+  if(q.armed && document.visibilityState==='visible' && !wakeLock){
+    try{const wl=await navigator.wakeLock.request('screen'); if(!q.armed){wl.release();return} wakeLock=wl;wl.addEventListener('release',()=>{if(wakeLock===wl)wakeLock=null})}catch{}
+  }
+}
+function disarm(){
+  q.disarm();releaseLock?.();releaseLock=null;
+  wakeLock?.release().catch(()=>{});wakeLock=null;
+  armUI();
+}
+function stop(){
+  epoch++;nextRepeat=null;disarm();player.stop();output({state:'idle'});paintUpcoming();
+}
+async function activate(){
+  if(q.armed){disarm();toast('これからの自動放送を停止しました。');return}
+  const rev=epoch;
+  $('arm').disabled=true;
+  try{
+    await player.unlock();
+    if(rev!==epoch)return;
+    if(navigator.locks){
+      let acquired;
+      const wait=new Promise(resolve=>acquired=resolve);
+      const hold=new Promise(resolve=>releaseLock=resolve);
+      navigator.locks.request('oshamambe-web-announcements',{ifAvailable:true},l=>{acquired(!!l);return l?hold:undefined}).catch(()=>acquired(false));
+      if(!await wait)throw Error('別のタブで自動放送が有効です。');
+    }
+    if(rev!==epoch){releaseLock?.();return}
+    q.arm(now());armUI();keepAwake();
+    toast('これからの予定を自動放送します。端末をスリープさせないでください。');
+  }finally{$('arm').disabled=false}
+}
+async function sound(p,title,auto=false,request=null){
+  if(player.busy||triggering&&!auto)throw Error('再生中の音声が終了してから操作してください。');
+  outputLabel=title;
+  const requestInfo=request?{...request,signature:JSON.stringify(p)}:null;
+  activeRequest=requestInfo;
+  try{ await player.play(p) }
+  catch(e){if(e.name!=='AbortError')warn(title+'を再生できませんでした。'+e.message);throw e}
+  finally{if(activeRequest===requestInfo)activeRequest=null}
+}
+async function tick(){
+  paintClock();
+  if(!player)return;
+  const n=now();
+  if(day!==dayKey(n)){
+    close();day=dayKey(n);config=defaults(cat.trains);q.claims.clear();commit('日付が変わったので、当日の設定を初期化しました。');
+  }
+  paintUpcoming();
+  if(triggering)return;
+  if(q.armed){
+    const expired=q.expired(events,n);
+    if(expired.length){
+      expired.forEach(e=>q.claim(e));
+      warn('未放送のまま実行時間を過ぎました。手動放送をご確認ください。 '+expired.map(e=>e.time+' '+e.train.id+' '+labels[e.kind]).join('、'));
+    }
+    for(const e of events.filter(e=>q.eligible(e)&&e.at>n&&e.at-n<300000).slice(0,4)){
+      if(warmed.has(e.key))continue;
+      warmed.add(e.key);
+      try{const p=plan(e.train,e.kind);player.preload(p).catch(()=>warn(e.time+' '+e.train.id+'の事前読込に失敗しました。接続を確認してください。'))}catch(err){warn(err.message)}
+    }
+  }
+  if(player.busy)return;
+  const e=q.due(events,n);
+  if(e&&q.claim(e)){
+    triggering=true;
+    try{await sound(plan(e.train,e.kind),'自動 ｜ '+short(e.train)+' ／ '+labels[e.kind],true,{t:e.train,k:e.kind,event:e})}
+    catch(err){if(err.name!=='AbortError')warn(e.time+' '+e.train.id+' '+labels[e.kind]+' は放送できませんでした。'+err.message)}
+    finally{triggering=false}
+  }else if(nextRepeat&&nextRepeat.at<=n){
+    const r=nextRepeat;nextRepeat=null;
+    if(n-r.at>120000){warn('予定時刻を過ぎたため自由放送の繰り返しを停止しました。');return}
+    await freePlay(r.item,r.left,r.interval,true);
+  }
+}
+function render(){
+  $('tabs').innerHTML=Object.entries(views).map(([k,v])=>btn('view',v,k,selected(k,view),'data-id="'+k+'"')).join('');
+  if(view==='desk')desk();
+  if(view==='time')schedule();
+  if(view==='mic')freeView();
+  if(view==='wave')materials();
+  paintUpcoming();
+}
+function goTrain(id){
+  if(!trains.has(id))return;
+  view='desk';current=id;remember();render();
+  if(matchMedia('(max-width: 870px)').matches)$('detail').scrollIntoView({block:'start'});
+  else $('roster')?.querySelector('.active')?.scrollIntoView({block:'nearest'});
+}
+function badge(t){
+  return `<span class="type ${t.num?'express':t.terminal?'terminal':'local'}">${t.num?'特急':t.terminal?'終着':'普通'}</span>`;
+}
+function roster(){
+  const s=search.normalize('NFKC').trim().toLowerCase();
+  const ts=cat.trains.filter(t=>(filter==='all'||(filter==='express'?!!t.num:!t.num))&&
+    (t.label+' '+t.id+' '+t.time.replace(':','')).toLowerCase().includes(s));
+  $('roster').innerHTML=ts.map(t=>{
+    const c=config[t.id];
+    return `<button class="train ${selected(t.id,current)}" data-do="select" data-id="${t.id}">
+    <span class="trainTime">${t.time}<small>${t.terminal?'着':'発'}</small></span>
+    <span class="destination"><strong>${route(t)}</strong><small>${badge(t)} ${t.num?'北斗'+t.num+'号':t.route_prefix||'普通列車'} ${c.delay?'<em>+'+c.delay+'分</em>':''}</small></span>
+    <span class="platform ${c.platform!==t.platform?'changed':''}">${c.platform}</span></button>`
+  }).join('')||'<p class="empty">該当する列車がありません。</p>';
+}
+function desk(){
+  const t=train(),c=conf(),times=gateTimes(t,c.times),pos=$('roster')?.scrollTop;
+  const kindsHere=t.terminal?['arrival']:[...kinds,'approach','arrival'];
+  $('root').innerHTML=`<div class="desk">
+    <aside class="panel lineup">
+      <div class="pad"><div class="spread"><h2>${icon('train')}列車一覧</h2><small>全 ${cat.trains.length} 列車</small></div>
+      <div class="search">${icon('search')}<input id="search" type="search" value="${esc(search)}" placeholder="時刻・行き先・列車番号" aria-label="列車を検索"></div>
+      <div class="tabs">${[['all','すべて'],['express','特急'],['local','普通']].map(([i,n])=>btn('filter',n,'',selected(filter,i),'data-id="'+i+'"')).join('')}</div></div>
+      <div class="rosterHead"><span>時刻</span><span>列車・行き先</span><span>番線</span></div>
+      <div id="roster"></div></aside>
+    <div class="right" id="detail">
+      <section class="panel info">
+        <div class="spread top"><div>
+        <div class="trainMeta">${badge(t)} ${service(t)} ${!t.terminal?'<small>'+t.id+'</small>':''}</div>
+        <h1><span>${t.time}</span><small>${t.terminal?'着':'発'}</small> ${route(t)}</h1>
+        ${t.route_prefix?'<p class="via">'+esc(t.route_prefix)+'</p>':''}</div>
+        <div class="platforms"><label>乗り場 ${c.platform===t.platform?'':'<em>変更中</em>'}</label>
+        <div class="tabs">${[1,2,3,4].map(n=>btn('platform',n,'',selected(c.platform,n),`data-id="${n}" aria-label="${n}番乗り場" aria-pressed="${c.platform===n}"`)).join('')}</div></div></div>
+        <div class="spread bottom"><div class="tabs languages">${Object.entries(languages).map(([k,l])=>btn('language',l,'',selected(c.lang,k),'data-id="'+k+'"')).join('')}</div>
+        ${t.terminal?'<small>到着放送のみ</small>':btn('times',c.delay?c.delay+'分遅れ ／ 時刻設定':'遅れ・時刻設定','clock',c.delay?'amber':'')}</div>
+      </section>
+      <section class="panel announcements"><div class="spread title"><h2>放送メニュー</h2><small>${t.terminal?'手動放送':Object.values(c.times).some(Boolean)?'時刻指定あり':'所定時刻'} ・ ${langTag(c.lang)}</small></div>
+        ${kindsHere.map(k=>{
+          const timed=kinds.includes(k),on=c.auto[k],a=`data-kind="${k}"`;
+          return `<div class="action"><strong>${labels[k]}</strong><div class="when">
+            ${timed?btn('times',times[k],'','clockBtn '+(c.times[k]?'mint':''),a)+
+            `<label class="toggle"><input type="checkbox" data-auto="${k}" aria-label="${labels[k]}を自動放送" ${on?'checked':''}><i></i>自動</label>`:'<small>随時</small>'}
+          </div><div class="buttonRow">${btn('script','原稿','text','plain',a)}${btn('preview','試聴','phones','',a)}${btn('play','放送','play','play',a)}</div></div>`
+        }).join('')}
+      </section>
+      ${connections(t)}
+    </div></div>`;
+  roster();
+  if(pos!==undefined)$('roster').scrollTop=pos;
+  else if($('roster').querySelector('.active'))$('roster').scrollTop=Math.max(0,$('roster').querySelector('.active').offsetTop-90);
+}
+function connections(t){
+  if(!t.connections.length)return '';
+  return `<section class="panel transfers"><div class="spread title"><h2>${icon('transfer')}乗換案内</h2><small>到着放送に続けて再生</small></div>
+    ${t.connections.map(id=>{
+      const x=trains.get(id),n=config[id].platform,check=conf().connections[id]!==false;
+      const way={bridge:'橋を渡り',opposite:'向かい側',direct:''}[connectionDirection(t,x,conf().platform,n)];
+      return `<div class="transfer"><label><input type="checkbox" data-target="${id}" ${check?'checked':''}><span>${x.time}発 ${x.route_prefix||''}${route(x)} ${service(x)}</span></label>
+      <small>${way}</small><select data-conn="${id}" aria-label="${x.label}の乗り場">${platOpt(n)}</select></div>`
+    }).join('')}<p class="note">乗り場の変更は、乗換先の列車の放送にも反映されます。</p></section>`;
+}
+function editTimes(kind){
+  const c=conf(),t=train();
+  const rules=['所定発車の10分前','改札開始の5分後','改札中の2分後'];
+  modal('遅れ・放送時刻の設定',`<p class="dialogTrain">${esc(t.label)}</p>
+  <div class="fields"><label>遅れ（分）<input type="number" id="delay" inputmode="numeric" step="1" min="0" max="79" value="${c.delay}"></label>
+  <label>遅れ理由<select id="reason">${['',...cat.reasons].map(r=>opt(r,r||'理由なし',c.reason)).join('')}</select></label></div>
+  <div class="row quick">${[0,3,5,10,15,20,30,60].map(n=>btn('minutes',n===0?'定刻':n+'分','','','data-id="'+n+'"')).join('')}</div>
+  <p id="ranges" class="note"></p>
+  <h3>自動放送の開始時刻</h3>
+  <p class="note">変更する時刻だけを入力してください。遅れ分数だけでは開始時刻は変わりません。</p>
+  <div class="gateTimes">${kinds.map((k,i)=>`<div><label>${labels[k]}<input type="time" id="time-${k}" value="${esc(c.times[k])}"></label><div class="result" id="result-${k}"></div><small>${rules[i]}</small>${btn('clear',i?'連動に戻す':'所定に戻す','','link','data-kind="'+k+'"')}</div>`).join('')}</div>
+  <p class="note">当日分のみ有効です。自動放送済みの項目は時刻を変更しても再実行されません。</p>
+  <p class="error" id="timeError"></p>
+  <div class="end">${btn('close','キャンセル')}${btn('apply','反映する','check','primary','id="apply"')}</div>`);
+  updateTimeForm();
+  if(kind)$('time-'+kind).focus();
+}
+function updateTimeForm(){
+  const delay=$('delay').valueAsNumber,reason=$('reason').value;
+  const times=Object.fromEntries(kinds.map(k=>[k,$('time-'+k).value]));
+  const ds=availableDelays(cat,reason),extra=ds.filter(n=>n>(reason?30:60));
+  $('ranges').textContent='登録済み　1〜'+(reason?'30':'60')+'分'+extra.map(n=>'、'+n+'分').join('')+' ／ 0分で遅れを解除';
+  document.querySelectorAll('[data-do="minutes"]').forEach(b=>b.disabled=!!+b.dataset.id&&!ds.includes(+b.dataset.id));
+  try{
+    const tm=gateTimes(train(),times);
+    for(const k of kinds){
+      $('result-'+k).textContent=tm[k]+(!conf().auto[k]?' オフ':times[k]?' 指定':'');
+      if(!$('time-'+k).validity.valid)throw Error('時刻を最後まで入力してください。');
+    }
+    if(delay!==0&&!ds.includes(delay))throw Error('この時分と理由の組み合わせは未登録です。登録済みの範囲で入力してください。');
+    const changed={...conf(),times,delay,reason:delay?reason:''};
+    buildPlan(cat,current,'start',{...config,[current]:changed},changed.lang);
+    $('timeError').textContent='';$('apply').disabled=false;
+    return changed;
+  }catch(e){
+    $('apply').disabled=true;$('timeError').textContent=e.message;
+    for(const k of kinds)$('result-'+k).textContent='—';
+  }
+}
+function schedule(){
+  const count=events.filter(e=>e.enabled).length;
+  $('root').innerHTML=`<div class="panel schedule"><div class="title spread"><h2>${icon('time')}本日の放送予定</h2><span>${day}　自動 ${count} / ${events.length} 件</span></div>
+    <p class="note">列車を選ぶと放送卓に移動します。接近・到着は随時放送です。</p>
+    <div class="tableBox"><table><thead><tr><th>開始</th><th>放送種別</th><th>列車</th><th>乗り場</th><th>放送言語</th><th>自動</th></tr></thead>
+    <tbody>${events.map(e=>`<tr class="${e.enabled?'':'dim'}"><td class="numeric">${e.time}</td><td>${labels[e.kind]}</td>
+    <td>${btn('select',esc(e.train.label),'','link','data-id="'+e.train.id+'"')}</td><td>${config[e.train.id].platform}番</td>
+    <td>${langTag(config[e.train.id].lang)}</td><td><label class="toggle"><input aria-label="${e.train.id} ${labels[e.kind]}の自動放送" type="checkbox" data-auto="${e.kind}" data-id="${e.train.id}" ${e.enabled?'checked':''}><i></i></label></td></tr>`).join('')}</tbody></table></div></div>`;
+}
+function settings(){
+  const iso=jst(now());
+  modal('時計・再生設定',`<h3>再生設定</h3>
+  <div class="sliders">${sliders()}</div>
+  <label class="check"><input type="checkbox" id="compress" ${prefs.compress?'checked':''}>コンプレッサーで音量差を抑える</label>
+  <h3>放送デスクの時計</h3>
+  <p class="note">${clockTest?'確認用の時計を使用中':'端末の現在時刻を使用中'} ／ 日本時間。時計の変更で音声と自動放送を停止します。</p>
+  <div class="fields equal"><label>日付<input id="dateSet" type="date" value="${iso.slice(0,10)}"></label><label>時刻<input id="clockSet" type="time" step="1" value="${iso.slice(11,19)}"></label></div>
+  <div class="end">${btn('realClock','現在時刻に戻す')}${btn('testClock','確認用時計に変更','clock')}</div>
+  <p class="note">確認用時計では当日設定のコピーを使います。自動放送を開始すると、この端末から実際に音が出ます。</p>
+  <div class="end">${btn('resetAsk','当日設定を初期化','','plain danger')}${btn('close','閉じる','','primary')}</div>`);
+}
+function sliders(){
+  return `<label>音量 <span data-volume>${prefs.volume}%</span><input type="range" value="${prefs.volume}" data-pref="volume" min="0" max="100" step="1"></label>
+  <label>再生速度 <span data-rate>${prefs.rate.toFixed(2)}倍</span><input type="range" value="${prefs.rate}" data-pref="rate" min="0.7" max="1.3" step=".05"></label>`;
+}
+function setClock(test){
+  let target;
+  if(test){
+    target=new Date($('dateSet').value+'T'+$('clockSet').value+'+09:00').getTime();
+    if(!Number.isFinite(target))throw Error('確認する日時を選択してください。');
+  }
+  stop();
+  if(!clockTest)realClaims=new Set(q.claims);
+  clockTest=test;offset=test?target-Date.now():0;
+  q.claims=test?new Set():new Set(realClaims);
+  if(test){
+    if(day!==dayKey(now()))config=defaults(cat.trains);
+    day=dayKey(now());rebuild();
+  }else restore();
+  close();paintClock();applyPreferences();armUI();render();
+  toast('時計を変更しました。自動放送は停止中です。');
+}
+let realClaims=new Set();
+function applyPreferences(){
+  player.setVolume(prefs.volume/100);player.setRate(prefs.rate);player.setCompression(prefs.compress);
+  document.querySelectorAll('[data-volume]').forEach(x=>x.textContent=prefs.volume+'%');
+  document.querySelectorAll('[data-rate]').forEach(x=>x.textContent=prefs.rate.toFixed(2)+'倍');
+  document.querySelectorAll('[data-pref]').forEach(x=>x.value=prefs[x.dataset.pref]);
+}
+const items=()=>[...cat.free,...cat.manual,...custom];
+function itemPlan(item){return item.plan||{text:item.text,tracks:[{id:item.id}]}}
+function freeView(){
+  $('root').innerHTML=`<div class="panel"><div class="spread title"><h2>${icon('mic')}自由放送</h2>
+    ${btn('import','音声を追加','upload')}</div>
+    <div class="freeControls"><div class="sliders">${sliders()}</div>
+      <label>放送回数<select id="repeat">${[1,2,3,4,5,6,7,8,9,10].map(i=>opt(i,i+'回',repeats)).join('')}</select></label>
+      <label>繰り返し間隔<select id="interval">${[1,2,3,5,10,15,20,30,60].map(i=>opt(i,i+'分',interval)).join('')}</select></label>
+    </div><p class="note">Mac版で作成した音声を追加できます。追加分はこの画面の再読み込みまで有効です。繰り返し中止は「全停止」です。</p>
+    <input type="file" accept="audio/*,.flac" id="audioFile" hidden multiple>
+    <div class="freeGrid">${items().map((item,i)=>{
+      const attrs=`data-id="${i}"`;
+      return `<article><div class="spread"><small>${i<cat.free.length?'登録済み':custom.includes(item)?'一時追加':'案内ライブラリ'}　${langTag(item.lang)}</small><small>${mmss(item.duration||assets[item.id]?.duration)}</small></div>
+      <h3>${esc(item.title)}</h3>${/12\/11/.test(item.title)?'<em>日付指定の過去の案内です。放送前に内容を確認してください。</em>':''}
+      <details><summary>放送原稿</summary><p class="transcript">${esc(item.text||'原稿なし')}</p></details>
+      <div class="end">${custom.includes(item)?btn('removeTemp','削除','','plain',attrs):''}${btn('hearFree','試聴','phones','',attrs)}${btn('playFree','放送','play','play',attrs)}</div></article>`;
+    }).join('')}</div></div>`;
+}
+async function freePlay(item,left,gap,auto=false){
+  if(!item||player.busy)throw Error('再生中の音声が終了してから操作してください。');
+  if(!auto)nextRepeat=null;
+  const rev=epoch;
+  try{
+    await sound(itemPlan(item),'自由放送 ｜ '+item.title,auto);
+    if(rev===epoch&&left>1){
+      nextRepeat={item,left:left-1,interval:gap,at:now()+gap*60000};
+      output({state:'idle'});toast('あと'+(left-1)+'回 ／ 次回 '+jst(nextRepeat.at).slice(11,19));
+    }
+  }catch(e){if(e.name!=='AbortError')showError(e)}
+}
+async function upload(files,editor=false){
+  for(const f of files){
+    const id='session-'+crypto.randomUUID();
+    if(f.size>40000000)throw Error('追加できる音声は1本40 MBまでです。');
+    player.addFile(id,f);
+    try{
+      const plan={tracks:[{id}]};await player.preload(plan);
+      const item={id,title:f.name,text:'',lang:'file',duration:player.duration(id)};
+      custom.push(item);if(editor)addClip(item);
+    }catch(e){player.removeFile(id);showError(e)}
+  }
+  if(view==='mic')freeView();
+  if(view==='wave')materials();
+}
+function materials(){
+  const tags=[...new Set(cat.materials.map(m=>m.category))];
+  $('root').innerHTML=`<div class="studio"><section class="panel"><div class="title spread"><h2>${icon('wave')}音声素材</h2><small id="matches"></small></div>
+    <div class="finder"><select id="category" aria-label="素材の種類">${['',...tags].map(s=>opt(s,s||'すべての種類',category)).join('')}</select>
+    <input type="search" id="query" placeholder="原稿・列車名を検索" aria-label="素材を検索" value="${esc(materialSearch)}"></div>
+    <div id="library"></div></section>
+    <section class="panel editor"><div class="title spread"><h2>放送を組み立てる</h2>${btn('import','音声を追加','upload')}</div>
+    <input type="file" accept="audio/*,.flac" id="audioFile" hidden multiple>
+    <div class="pad"><label>放送名<input id="mixTitle" placeholder="新しい放送" maxlength="80" value="${esc(mixTitle)}"></label>
+    <p class="note">素材を追加し、開始・終了秒と直前の間隔を指定します。元の音声は変更されません。</p>
+    <div id="clips"></div><div class="end">${btn('hearMix','試聴','phones')}${btn('saveMix','自由放送に一時追加','plus','primary')}</div></div></section></div>`;
+  showMaterials();showClips();
+}
+function showMaterials(){
+  const query=materialSearch.normalize('NFKC').toLowerCase().trim().split(/\s+/);
+  const list=cat.materials.filter(m=>(!category||m.category===category)&&query.every(w=>(m.title+' '+m.text+' '+langTag(m.lang)).normalize('NFKC').toLowerCase().includes(w)));
+  $('matches').textContent=list.length.toLocaleString('ja-JP')+' 件';
+  $('library').innerHTML=list.slice(0,materialLimit).map(m=>{
+    const attrs='data-id="'+m.id+'"';
+    return `<article class="clip"><div><small>${esc(m.category)}　${langTag(m.lang)} ／ ${mmss(m.duration)}</small>
+    <h4>${esc(m.title)}</h4><details><summary>原稿を見る</summary>${esc(m.text)}</details></div>
+    ${btn('hearClip','試聴','phones','',attrs)}${btn('addClip','追加','plus','play',attrs)}</article>`;
+  }).join('')+(list.length>materialLimit?btn('more','さらに表示','down','wide'):list.length?'':'<p class="empty">該当する音声がありません。</p>');
+}
+function addClip(m){
+  if(mix.length>=20)throw Error('1つの放送には20本まで追加できます。');
+  mix.push({item:m,id:m.id,start:0,end:m.duration,gapMs:mix.length?240:0});
+  showClips();
+}
+function showClips(){
+  if(!$('clips'))return;
+  $('clips').innerHTML=mix.map((c,i)=>`<div class="cut"><div class="spread"><h4>${i+1}. ${esc(c.item.title)}</h4>
+  <div class="row">${[['raise','up','上へ'],['lower','down','下へ'],['drop','x','外す']].map(([a,ic,n])=>btn(a,'',ic,'icon',`aria-label="${n}" data-id="${i}"`)).join('')}</div></div>
+  <div class="crop">${[['start','開始（秒）'],['end','終了（秒）'],['gapMs','間隔（ms）']].map(([key,txt])=>`<label>${txt}<input type="number" min="0" step="any" data-cut="${i}" data-key="${key}" value="${Number(c[key].toFixed(4))}"></label>`).join('')}</div></div>`).join('')||'<p class="empty">音声素材から「追加」を選択</p>';
+  document.querySelectorAll('[data-do="hearMix"],[data-do="saveMix"]').forEach(b=>b.disabled=!mix.length);
+}
+function mixPlan(){
+  const tracks=mix.map(({item,id,start,end,gapMs},i)=>{
+    if(![start,end,gapMs].every(Number.isFinite)||start<0||end<=start||end>item.duration+0.0001||gapMs<0||gapMs>10000)
+      throw Error((i+1)+'本目の範囲または間隔を確認してください。音声の長さは'+item.duration.toFixed(3)+'秒、間隔の上限は10秒です。');
+    return {id,start,end:Math.min(item.duration,end),gapMs:i?gapMs:0};
+  });
+  if(!tracks.length||tracks.reduce((a,t)=>a+t.end-t.start+t.gapMs/1000,0)>300)throw Error('長さを5分以内にしてください。');
+  return {tracks,text:mix.map(c=>c.item.text).join('\n')};
+}
+
+async function act(b){
+  const {id,kind,do:a}=b.dataset;
+  const item=items()[+id];
+  switch(a){
+    case 'view':view=id;render();break;
+    case 'select':goTrain(id);break;
+    case 'dismiss':warn('');break;
+    case 'filter':filter=id;desk();$('roster').scrollTop=0;break;
+    case 'times':editTimes(kind);break;
+    case 'minutes':$('delay').value=id;updateTimeForm();break;
+    case 'clear':$('time-'+kind).value='';updateTimeForm();break;
+    case 'apply':{
+      const next=updateTimeForm();if(!next)return;
+      config[current]=next;close();
+      const x=gateTimes(train(),next.times);
+      commit(`${service(train())}　改札開始 ${x.start} ／ 改札中 ${x.during} ／ まもなく ${x.soon}`);break;
+    }
+    case 'close':close();break;
+    case 'realClock':setClock(false);break;
+    case 'testClock':setClock(true);break;
+    case 'resetAsk':modal('当日設定を初期化',`<p>全列車の乗り場、遅れ、時刻、言語、乗換、自動放送の選択を初期状態に戻します。再生と自動放送は停止します。</p><div class="end">${btn('close','キャンセル')}${btn('reset','初期化','','stop')}</div>`);break;
+    case 'reset':stop();config=defaults(cat.trains);close();commit('当日設定を初期化しました。');break;
+    case 'language':conf().lang=id;commit();break;
+    case 'platform':conf().platform=Number(id);commit(train().time+' '+service(train())+'　'+id+'番乗り場');break;
+    case 'script':{
+      const p=plan(train(),kind);
+      modal(labels[kind]+' ／ '+langTag(conf().lang),`<p class="dialogTrain">${esc(train().label)} ・ ${conf().platform}番</p><p class="transcript">${esc(p.text)}</p>
+        <div class="end">${btn('preview','試聴','phones','',`data-kind="${kind}"`)}${btn('close','閉じる','','primary')}</div>`);
+      break;
+    }
+    case 'preview':case 'play':{
+      const p=plan(train(),kind),title=short(train())+' ／ '+labels[kind];
+      if($('dialog').open)close();
+      return sound(p,(a==='preview'?'試聴 ｜ ':'手動 ｜ ')+title,false,{t:train(),k:kind});
+    }
+    case 'import':$('audioFile').click();break;
+    case 'removeTemp':
+      if(nextRepeat?.item===item||player.busy)throw Error('再生を停止してから削除してください。');
+      if(!item.plan&&(custom.some(m=>m.plan?.tracks.some(t=>t.id===item.id))||mix.some(m=>m.id===item.id)))throw Error('編集中または追加済みの放送で使用しています。');
+      custom=custom.filter(m=>m!==item);player.removeFile(item.id);freeView();break;
+    case 'hearFree':return sound(itemPlan(item),'試聴 ｜ '+item.title);
+    case 'playFree':
+      if(/12\/11/.test(item.title)||nextRepeat){
+        modal('放送内容の確認',`<h3>${esc(item.title)}</h3><p class="transcript">${esc(item.text)}</p>
+        <p class="amber">${/12\/11/.test(item.title)?'過去の遅延案内です。現在の運行状況と一致するか確認してください。':''}${nextRepeat?'進行中の繰り返しを置き換えます。':''}</p>
+        <div class="end">${btn('close','キャンセル')}${btn('confirmed','放送する','play','play','data-id="'+id+'"')}</div>`);break;
+      }
+      return freePlay(item,repeats,interval);
+    case 'confirmed':close();return freePlay(item,repeats,interval);
+    case 'hearClip':return sound({tracks:[{id}]},'素材試聴 ｜ '+cat.materials.find(m=>m.id===id).title);
+    case 'addClip':addClip(cat.materials.find(m=>m.id===id));toast('素材を追加しました ／ '+mix.length+'本');break;
+    case 'more':materialLimit+=40;showMaterials();break;
+    case 'drop':mix.splice(+id,1);showClips();break;
+    case 'raise':case 'lower':{
+      const x=+id,y=x+(a==='raise'?-1:1);
+      if(y>=0&&y<mix.length)[mix[x],mix[y]]=[mix[y],mix[x]];
+      showClips();break;
+    }
+    case 'hearMix':return sound(mixPlan(),'試聴 ｜ '+(mixTitle||'組み合わせ放送'));
+    case 'saveMix':{
+      const p=mixPlan(),title=mixTitle.trim()||'組み合わせ放送 '+(custom.length+1);
+      const duration=await player.preload(p);
+      custom.push({title,text:p.text,id:crypto.randomUUID(),lang:'file',duration,plan:p});
+      mix=[];mixTitle='';view='mic';render();toast('自由放送に追加しました。再読み込みで解除されます。');break;
+    }
+  }
+}
+function listen(){
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-do]');
+    if(b)act(b).catch(showError);
+  });
+  document.addEventListener('input',e=>{
+    const x=e.target,d=x.dataset;
+    if(d.pref){prefs[d.pref]=Number(x.value);applyPreferences();remember()}
+    if(x.id==='search'){search=x.value;roster()}
+    if(x.id==='delay'||x.id.startsWith('time-'))updateTimeForm();
+    if(x.id==='query'){materialSearch=x.value;materialLimit=35;showMaterials()}
+    if(x.id==='mixTitle')mixTitle=x.value;
+    if(d.cut!=null)mix[+d.cut][d.key]=x.valueAsNumber;
+  });
+  document.addEventListener('change',e=>{
+    const x=e.target,d=x.dataset;
+    if(d.auto){
+      const tid=d.id||current;
+      config[tid].auto[d.auto]=x.checked;
+      commit(labels[d.auto]+'の自動放送を'+(x.checked?'有効':'無効')+'にしました。');
+    }
+    if(d.conn){config[d.conn].platform=+x.value;commit(trains.get(d.conn).label+' ／ '+x.value+'番に変更しました。')}
+    if(d.target){conf().connections[d.target]=x.checked;commit()}
+    if(x.id==='reason'||x.id.startsWith('time-'))updateTimeForm();
+    if(x.id==='repeat')repeats=+x.value;
+    if(x.id==='interval')interval=+x.value;
+    if(x.id==='category'){category=x.value;materialLimit=35;showMaterials()}
+    if(x.id==='audioFile')upload([...x.files],view==='wave').catch(showError);
+    if(x.id==='compress'){prefs.compress=x.checked;applyPreferences();remember()}
+  });
+  $('arm').onclick=()=>activate().catch(showError);
+  $('stop').onclick=()=>{stop();toast('再生・繰り返し・自動放送を停止しました。')};
+  $('dialogStop').onclick=$('stop').onclick;
+  $('controls').onclick=settings;
+  $('upcoming').onclick=()=>{
+    const id=$('upcoming').dataset.train;
+    if(id){filter='all';search='';goTrain(id)}
+    else{view='time';render()}
+  };
+  $('close').onclick=close;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').open)stop()});
+  document.addEventListener('visibilitychange',()=>{
+    if(q.armed&&document.hidden)warn('画面が背面に移りました。自動放送中はこのタブを前面に表示してください。');
+    if(!document.hidden){keepAwake();tick().catch(showError)}
+  });
+  addEventListener('pagehide',stop);
+  addEventListener('offline',()=>warn('ネットワークに接続できません。未読込の音声は再生できません。'));
+}
+async function boot(){
+  for(const b of document.querySelectorAll('[data-icon]'))b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon));
+  $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
+  paintClock();
+  [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
+    const r=await fetch('./'+name+'.json',{cache:'no-cache'});
+    if(!r.ok)throw Error('登録データを取得できませんでした。');
+    return r.json();
+  }));
+  if([...cat.free,...cat.manual,...cat.materials].some(x=>!assets[x.id]))throw Error('音声目録の更新中です。時間をおいて再読み込みしてください。');
+  trains=new Map(cat.trains.map(t=>[t.id,t]));
+  player=new Player(assets,output);
+  restore();applyPreferences();
+  current??=events.find(e=>e.at>=now()&&e.enabled)?.train.id||cat.trains.find(t=>!t.terminal).id;
+  listen();render();armUI();$('arm').disabled=false;
+  setInterval(()=>tick().catch(showError),500);
+}
+boot().catch(err=>{
+  $('arm').disabled=true;
+  warn('起動できません。'+err.message);
+  if($('load'))$('load').textContent='通信状態を確認して再読み込みしてください。';
+});

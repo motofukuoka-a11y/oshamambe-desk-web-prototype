@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e151d">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>放送デスクWEB prototype ｜ 長万部駅</title>
+<link rel="icon" href="./logo.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="mast"><div class="wrap headrow">
+  <div class="brand"><img src="./logo.svg" alt="" width="38" height="38"><div>放送デスク<span>WEB</span><small>prototype</small></div></div>
+  <nav id="tabs" aria-label="メインメニュー"></nav>
+  <div class="clock"><span id="date"></span><time id="time">--:--:--</time></div>
+  <button class="icon" id="controls" aria-label="時計・再生設定" title="時計・再生設定" data-icon="settings"></button>
+</div></header>
+<main class="wrap">
+  <div class="station"><div class="row"><b data-icon="pin"></b>長万部駅 <span>OSHAMAMBE</span></div><span id="notice">試作版 ／ この端末で再生</span></div>
+  <div id="warn" role="alert" hidden></div>
+  <section class="monitor">
+    <div class="channel"><div id="meters" class="meters" aria-hidden="true"></div>
+      <div class="channelText"><div class="over" id="mode">再生待機中</div>
+      <strong id="playing" aria-live="polite">音声データを確認中</strong>
+      <div id="progressBox" hidden><progress id="progress" max="1" value="0"></progress><small id="counter"></small></div></div></div>
+    <button id="upcoming" class="upcoming"><span class="over">次の自動放送</span><strong id="next">—</strong></button>
+    <div class="monitorBtns"><button id="arm" class="primary" data-icon="power" disabled>自動放送を開始</button><button id="stop" class="stop" data-icon="stop">全停止</button></div>
+  </section>
+  <div id="root"><p class="empty" id="load">放送デスクを読み込んでいます…</p></div>
+  <footer>放送デスクWEB prototype　／　非公式の試作版。設定はこのタブで一時保存し、放送履歴は記録しません。</footer>
+</main>
+<dialog id="dialog"><div class="dialoghead"><h2 id="dialogTitle"></h2><button id="dialogStop" class="stop" data-icon="stop" hidden>全停止</button><button id="close" class="icon" aria-label="閉じる" data-icon="x"></button></div><div id="dialogBody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>JavaScriptを有効にしてページを再読み込みしてください。</noscript>
+</body>
+</html>
