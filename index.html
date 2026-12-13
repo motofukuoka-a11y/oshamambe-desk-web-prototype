@@ -9,8 +9,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>放送デスクWEB prototype ｜ 長万部駅</title>
 <link rel="icon" href="./logo.svg">
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.js"></script>
+<link rel="stylesheet" href="./style.css?v=20261213-1">
+<script type="module" src="./app.js?v=20261213-1"></script>
 </head>
 <body>
 <header class="mast"><div class="wrap headrow">
@@ -31,6 +31,7 @@
     <div class="monitorBtns"><button id="arm" class="primary" data-icon="power" disabled>自動放送を開始</button><button id="stop" class="stop" data-icon="stop">全停止</button></div>
   </section>
   <div id="root"><p class="empty" id="load">放送デスクを読み込んでいます…</p></div>
+  <section id="repeatRunning" class="panel" aria-label="繰り返し中の放送" hidden></section>
   <footer>放送デスクWEB prototype　／　非公式の試作版。設定はこのタブで一時保存し、放送履歴は記録しません。</footer>
 </main>
 <dialog id="dialog"><div class="dialoghead"><h2 id="dialogTitle"></h2><button id="dialogStop" class="stop" data-icon="stop" hidden>全停止</button><button id="close" class="icon" aria-label="閉じる" data-icon="x"></button></div><div id="dialogBody"></div></dialog>
