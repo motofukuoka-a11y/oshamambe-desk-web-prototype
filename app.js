@@ -1,6 +1,6 @@
-import {Player} from './player.js';
+import {Player} from './player.js?v=20261214-2';
 import {makeRepeats} from './repeat-ui.js';
-import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue} from './schedule.js';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261214-2';
 import {buildPlan,availableDelays,connectionDirection} from './planner.js';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id);
@@ -17,11 +17,12 @@ const short=t=>t.time+(t.terminal?'着 ':'発 ')+service(t)+' '+route(t);
 const platOpt=n=>[1,2,3,4].map(x=>opt(x,x+'番',n)).join('');
 const selected=(v,w)=>v===w?'active':'';
 const sessionKey='osh-web-desk.1.'+location.pathname.replace(/index\.html$/,'');
-const q=new SessionQueue();
+let q=new SessionQueue();
 let cat,assets,player,trains,config,events=[],view='desk',current,day,offset=0,clockTest=false;
 let prefs={volume:90,rate:1,compress:false},filter='all',search='',toastID,outputLabel='',releaseLock,wakeLock;
-let repeatUI,lockRequest,activeRequest,outputState, nextRepeat=null, repeats=1,interval=5,epoch=0,triggering=false, warmed=new Set(),custom=[],mix=[],mixTitle='',category='',materialSearch='',materialLimit=35;
+let repeatUI,lockRequest,activeRequest,outputState, nextRepeat=null, repeats=1,interval=5,epoch=0,triggering=false, warmed=new Map(),custom=[],mix=[],mixTitle='',category='',materialSearch='',materialLimit=35;
 const now=()=>Date.now()+offset;
+q.observed=minuteStart(now());
 const conf=()=>config[current];
 const train=()=>trains.get(current);
 const plan=(t,k,lang)=>buildPlan(cat,t.id,k,config,lang);
@@ -73,10 +74,10 @@ function restore(){
   rebuild();
 }
 function rebuild(){
-  events=timetable(cat.trains,config,day);warmed.clear();
+  events=timetable(cat.trains,config,day);warmed=new Map();
 }
 function commit(msg){
-  rebuild();
+  const before=events;rebuild();q.reschedule(before,events,now());saveQueue();
   // Invalidate a pending selection including connections, even if the label
   // of the arriving train is unchanged.
   if(activeRequest && player.busy){
@@ -85,7 +86,6 @@ function commit(msg){
     try{stale=JSON.stringify(activeRequest.repeat?repeatUI.plan(activeRequest.repeat):plan(t,k))!==signature}catch{stale=true}
     const retimed=event&&!events.some(e=>e.key===event.key&&e.at===event.at&&e.enabled);
     if(stale || (retimed && outputState==='loading')){
-      if(event&&outputState==='loading')q.claims.delete(event.key);
       const {repeat,repeatJob}=activeRequest;
       const resuming=stale&&repeatJob&&repeat.job===repeatJob;
       if(resuming)repeatJob.changed=true;
@@ -104,118 +104,278 @@ function paintClock(){
 }
 function output(s){
   outputState=s.state;
+  const scheduled=activeRequest?.event;
+  if(scheduled&&s.state==='playing'&&q.status(scheduled)!=='playing'){
+    q.mark(scheduled,'playing');saveQueue();
+  }
   const busy=['loading','playing'].includes(s.state);
   document.body.classList.toggle('onair',busy);
   $('dialogStop').hidden=!busy;
   $('meters').classList.toggle('hot',s.state==='playing');
   $('mode').textContent=({loading:'音声を準備中',playing:'再生中',error:'音声エラー'})[s.state]||'再生待機中';
-  const name=busy?outputLabel:s.message|| (nextRepeat?'繰り返し待機中　'+jst(nextRepeat.at).slice(11,19):q.armed?'自動放送を待機中':'放送する案内を選択');
+  const name=busy?outputLabel:s.message|| (nextRepeat?'繰り返し待機中　'+jst(nextRepeat.at).slice(11,19):needsTap?'音声の再開を押してください':q.armed?'自動放送を待機中':'放送する案内を選択');
   if($('playing').textContent!==name)$('playing').textContent=name;
   $('progressBox').hidden=!busy;
   $('progress').value=s.duration?s.elapsed/s.duration:0;
   $('counter').textContent=mmss(s.elapsed)+' / '+mmss(s.duration);
 }
+const autoKey=sessionKey+'.auto2';
+let needsTap=false, suspended=false, starting=false, wakeWarning='', alertClosed='';
+function saveQueue(){
+  if(clockTest || suspended)return;
+  try{sessionStorage.setItem(autoKey,JSON.stringify(q.snapshot(day)))}
+  catch{warn('自動放送の状態を一時保存できません。再読み込み時は設定を確認してください。')}
+}
+function openQueue(){
+  let saved;
+  try{saved=JSON.parse(sessionStorage.getItem(autoKey))}catch{}
+  q.restore(saved,day);
+  if(saved?.day===day&&Number.isFinite(saved.observed)&&saved.observed<=now()
+      &&dayKey(saved.observed)===day)q.observed=saved.observed;
+  const navigation=performance.getEntriesByType('navigation')[0];
+  if(saved?.day===day && Number.isFinite(saved.after) && saved.after<=now()
+      && navigation?.type==='reload')return saved.after;
+  return null;
+}
+function eventLabel(e){return e.time+' '+e.train.id+' '+labels[e.kind]}
+const stateText={done:'放送完了',playing:'放送中',cancelled:'停止',missed:'未放送',past:'時刻超過',interrupted:'中断・要確認',retry:'再試行待ち'};
+// Report an enabled slot missed while the console was open and stopped.
+// Do not label the whole earlier timetable as missed on a fresh visit.
+function unserved(e){
+  return !q.status(e)&&e.at>=q.observed&&e.at<=q.after&&e.at<=now()&&activeRequest?.event?.key!==e.key;
+}
+function resultLabel(e){
+  if(!e.enabled)return '個別オフ';
+  const result=q.status(e);
+  if(result)return stateText[result];
+  if(activeRequest?.event?.key===e.key)return '準備中';
+  if(unserved(e))return '未放送';
+  if(!q.armed)return '全体停止中';
+  if(!q.eligible(e))return '開始前の予定';
+  if(needsTap)return '音声の再開待ち';
+  return now()>=e.at?'順番待ち':'予約中';
+}
+function paintIssues(){
+  const issues=events.filter(e=>e.enabled&&(['retry','missed','interrupted','past'].includes(q.status(e))||unserved(e)));
+  const current=!q.armed&&issues.some(e=>unserved(e)&&e.at===minuteStart(now()));
+  const identity=issues.map(e=>e.key+resultLabel(e)).join(',')+(current?'/current':'');
+  if(!issues.length)alertClosed='';
+  const retrying=issues.some(e=>q.status(e)==='retry');
+  const visible=!!(issues.length && (retrying || identity!==alertClosed));
+  const line=$('autoIssues');
+  line.hidden=!visible;
+  if(visible && line.dataset.list!==identity){
+    line.dataset.list=identity;
+    const items=issues.map(e=>eventLabel(e)+'（'+resultLabel(e)+'）').join('、');
+    $('autoIssueText').textContent=items+(retrying?'　未開始の音声は予定から2分以内に再試行します。':current?'　予定と同じ分のうちに「自動放送を開始」を押すと、その分の案内を放送します。':'　放送内容を確認し、必要な場合は手動で放送してください。');
+    $('ackIssues').hidden=retrying;
+  }
+  const need=needsTap && q.armed;
+  $('audioRecovery').hidden=!need;
+  if(need)$('audioHelp').textContent='音声の再開が必要です。予定から2分を超えた放送は自動で流れません。';
+  if(view==='time')for(const cell of document.querySelectorAll('[data-run-state]')){
+    const e=events[Number(cell.dataset.runState)];
+    if(!e)continue;
+    const text=resultLabel(e);
+    if(cell.textContent!==text)cell.textContent=text;
+  }
+}
 function paintUpcoming(){
-  const n=now(),e=events.find(x=>x.enabled&&!q.claims.has(x.key)&&x.at>=(q.armed?Math.max(n-120000,q.after+1):n));
-  const html=e?`<span class="numeric">${e.time}</span> ${service(e.train)} <span>${labels[e.kind]}</span>`:'本日の予定はありません';
+  const n=now(),pending=events.filter(x=>q.eligible(x)&&x.at>=n-windowMs&&x.key!==activeRequest?.event?.key);
+  const e=pending[0],count=e?pending.filter(x=>x.at===e.at).length:0;
+  const inactive=!q.armed||needsTap;
+  $('upcomingLabel').textContent=!q.armed?'自動放送 停止中':needsTap?'音声の再開待ち':count>1?'次の自動放送・同時刻 '+count+'件':'次の自動放送';
+  $('upcoming').classList.toggle('paused',inactive);
+  const html=inactive?'放送予定を確認':e?'<span class="numeric">'+e.time+'</span> '+service(e.train)+' <span>'+labels[e.kind]+'</span>':'本日の予定はありません';
   if($('next').innerHTML!==html)$('next').innerHTML=html;
-  $('upcoming').dataset.train=e?.train.id||'';
-  $('upcoming').title=e?e.train.label+' / '+labels[e.kind]:'放送予定を表示';
+  $('upcoming').dataset.train=!inactive&&e?e.train.id:'';
+  $('upcoming').title=!inactive&&e?e.train.label+' / '+labels[e.kind]:'放送予定を表示';
+  paintIssues();
 }
 function armUI(){
-  $('arm').innerHTML=icon('power')+(q.armed?'自動放送 ON':'自動放送を開始');
-  $('arm').classList.toggle('live',q.armed);
-  $('notice').textContent=(clockTest?'確認用の時計で動作中 ／ ':'試作版 ／ ')+(q.armed?'自動放送中・画面を開いたままにしてください':'この端末で再生');
+  $('arm').innerHTML=icon('power')+(starting?'開始を確認中':needsTap?'自動放送を解除':q.armed?'自動放送 ON':'自動放送を開始');
+  $('arm').classList.toggle('live',q.armed&&!needsTap);
+  $('arm').disabled=starting;
+  $('notice').textContent=(clockTest?'確認用の時計で動作中 ／ ':'')+(!q.armed?'自動放送 停止中':needsTap?'自動放送 一時停止中':wakeWarning||'自動放送中・画面を開いたままにしてください');
+  $('notice').classList.toggle('attention',!q.armed||needsTap||!!wakeWarning);
   if(!player.busy)output({state:'idle'});
   paintUpcoming();
 }
 // Scheduled broadcasts and route repeats share the cross-tab lock.
+let lastRelease=Promise.resolve();
 function automaticActive(){return q.armed||repeatUI?.auto()}
 async function acquireLock(){
   if(!navigator.locks||releaseLock)return;
   if(!lockRequest){
-    lockRequest=new Promise((resolve,reject)=>{
-      navigator.locks.request('oshamambe-web-announcements',{ifAvailable:true},lock=>{
+    lockRequest=lastRelease.then(()=>new Promise((resolve,reject)=>{
+      const held=navigator.locks.request('oshamambe-web-announcements',{ifAvailable:true},lock=>{
         if(!lock){reject(Error('別のタブで自動放送が有効です。'));return}
-        return new Promise(release=>{releaseLock=release;resolve()});
+        return new Promise(release=>{
+          releaseLock=()=>{lastRelease=held;release()};
+          resolve();
+        });
       }).catch(reject);
-    }).finally(()=>lockRequest=null);
+    })).finally(()=>lockRequest=null);
   }
   return lockRequest;
 }
 function releaseIdle(){
-  if(automaticActive())return;
+  if(automaticActive()&&!suspended)return;
   releaseLock?.();releaseLock=null;
   wakeLock?.release().catch(()=>{});wakeLock=null;
 }
 async function keepAwake(){
-  if(automaticActive() && document.visibilityState==='visible' && !wakeLock){
-    try{const wl=await navigator.wakeLock.request('screen'); if(!automaticActive()||wakeLock){wl.release();return} wakeLock=wl;wl.addEventListener('release',()=>{if(wakeLock===wl)wakeLock=null})}catch{}
-  }
+  if(!automaticActive()||suspended||document.visibilityState!=='visible'||wakeLock)return;
+  let hint='';
+  try{
+    const wl=await navigator.wakeLock.request('screen');
+    if(!automaticActive()||suspended||wakeLock){wl.release();return}
+    wakeLock=wl;
+    wl.addEventListener('release',()=>{
+      if(wakeLock!==wl)return;
+      wakeLock=null;
+      if(q.armed&&!suspended){wakeWarning='画面ロックに注意・この画面を開いたままにしてください';armUI()}
+    });
+  }catch{hint='画面の自動ロックを防げません。画面を開いたままにしてください'}
+  if(q.armed&&hint!==wakeWarning){wakeWarning=hint;armUI()}
 }
 function disarm(){
-  q.disarm();releaseIdle();
-  armUI();
+  q.disarm();needsTap=false;wakeWarning='';
+  for(const e of events)if(q.status(e)==='retry')q.mark(e,'cancelled');
+  if(activeRequest?.event && outputState==='loading')player.stop();
+  releaseIdle();saveQueue();armUI();
 }
 function stop(){
   epoch++;nextRepeat=null;repeatUI?.reset();disarm();player.stop();output({state:'idle'});paintUpcoming();
 }
-async function activate(){
+async function activate(resumeAfter=null){
+  if(starting||suspended)return;
   if(q.armed){disarm();toast(repeatUI.auto()?'定時放送を停止しました。繰り返しは続きます。':'これからの自動放送を停止しました。');return}
+  const rev=epoch,requested=now(),restoring=resumeAfter!==null;
+  starting=true;armUI();
+  try{
+    // Start unlock during the user gesture. The reservation time is the tap,
+    // never the time when a slow audio permission prompt happened to finish.
+    const soundReady=player.unlock().then(()=>true,()=>false);
+    await acquireLock();
+    if(rev!==epoch||suspended)return;
+    if(restoring)q.after=resumeAfter;
+    else q.arm(requested);
+    saveQueue();
+    const ready=await soundReady;
+    if(rev!==epoch||suspended)return;
+    needsTap=!ready;
+    keepAwake();
+    if(ready)toast(restoring?'自動放送を再開しました。':'自動放送を開始しました。画面を開いたままにしてください。');
+  }catch(err){
+    if(rev===epoch){q.disarm();saveQueue();warn(err.message)}
+  }finally{
+    starting=false;releaseIdle();armUI();
+    if(!suspended)tick().catch(showError);
+  }
+}
+async function resumeAudio(){
+  if(!q.armed||suspended||starting||player.busy)return;
   const rev=epoch;
-  $('arm').disabled=true;
+  $('retryAudio').disabled=true;
   try{
     await player.unlock();
-    if(rev!==epoch)return;
-    await acquireLock();
-    if(rev!==epoch)return;
-    q.arm(now());armUI();keepAwake();
-    toast('これからの予定を自動放送します。端末をスリープさせないでください。');
-  }finally{releaseIdle();$('arm').disabled=false}
+    if(!q.armed||rev!==epoch||suspended)return;
+    needsTap=false;q.expedite();saveQueue();armUI();keepAwake();
+    tick().catch(showError);
+  }catch{
+    if(q.armed&&rev===epoch){needsTap=true;armUI();toast('音声を開始できません。端末の再生許可を確認してください。',true)}
+  }finally{$('retryAudio').disabled=false}
 }
 async function sound(p,title,auto=false,request=null){
-  if(player.busy||triggering&&!auto)throw Error('再生中の音声が終了してから操作してください。');
+  if(player.busy||triggering&&!auto)throw Error('再生中の音声が終了するまでお待ちください。');
   outputLabel=title;
   const requestInfo=request?{...request,signature:JSON.stringify(p)}:null;
   activeRequest=requestInfo;
-  try{ await player.play(p) }
-  catch(e){if(e.name!=='AbortError')warn(title+'を再生できませんでした。'+e.message);throw e}
-  finally{if(activeRequest===requestInfo)activeRequest=null}
+  const scheduled=request?.event;
+  try{
+    await player.play(p,scheduled?()=>!suspended && q.eligible(scheduled)
+      && now()>=scheduled.at && now()-scheduled.at<=windowMs
+      && events.some(e=>e.key===scheduled.key&&e.enabled):null);
+  }catch(e){
+    if(!scheduled&&e.name!=='AbortError')warn(title+'を再生できませんでした。'+e.message);
+    throw e;
+  }finally{if(activeRequest===requestInfo)activeRequest=null}
+}
+function prefetch(n){
+  for(const e of events.filter(e=>q.eligible(e)&&e.at>n&&e.at-n<=300000).slice(0,6)){
+    if((warmed.get(e.key)||0)>n)continue;
+    const batch=warmed;
+    batch.set(e.key,Infinity);
+    try{
+      player.preload(plan(e.train,e.kind)).catch(()=>{
+        if(batch!==warmed||!q.eligible(e)||now()>=e.at)return;
+        batch.set(e.key,now()+10000);
+        toast(eventLabel(e)+' の事前読込を再試行します。通信状態をご確認ください。',true);
+      });
+    }catch(err){batch.set(e.key,n+15000);warn(err.message)}
+  }
+}
+async function dispatchScheduled(e){
+  const owner=q,rev=epoch;
+  triggering=true;
+  try{
+    const p=plan(e.train,e.kind);
+    await sound(p,'自動 ｜ '+short(e.train)+' ／ '+labels[e.kind],true,{t:e.train,k:e.kind,event:e});
+    owner.mark(e,'done');
+  }catch(err){
+    if(q!==owner||suspended)return;
+    const began=owner.status(e)==='playing'||err.neverStarted===false;
+    if(began){
+      owner.mark(e,err.name==='AbortError'?'cancelled':'interrupted');
+    }else if(err.name==='AbortError'){
+      if(rev!==epoch||!q.armed)owner.mark(e,'cancelled');
+      else if(now()-e.at>windowMs)owner.mark(e,'missed');
+      // A still-valid slot with edited audio is rebuilt on the next tick.
+    }else if(err.neverStarted===true&&q.armed&&rev===epoch){
+      owner.retry(e,now());
+      if(err.needsGesture)needsTap=true;
+      toast(eventLabel(e)+'　'+err.message,true);
+    }else{
+      owner.mark(e,'interrupted');warn(eventLabel(e)+'　'+err.message);
+    }
+  }finally{
+    triggering=false;
+    if(owner===q&&!suspended){saveQueue();armUI()}
+  }
 }
 async function tick(){
+  if(suspended)return;
   paintClock();
   if(!player)return;
   const n=now();
   if(day!==dayKey(n)){
-    if(activeRequest?.repeat)player.stop();
+    if(activeRequest?.repeat||activeRequest?.event&&outputState==='loading')player.stop();
     repeatUI.reset(true);
-    close();day=dayKey(n);config=defaults(cat.trains);q.claims.clear();commit('日付が変わったので、当日の設定を初期化しました。');
+    const enabled=q.armed;
+    q=new SessionQueue();
+    q.observed=minuteStart(n);
+    if(enabled)q.arm(n);
+    close();day=dayKey(n);config=defaults(cat.trains);saveQueue();commit('日付が変わったので、当日の設定を初期化しました。');
   }
   paintUpcoming();
   repeatUI.paint();
-  if(triggering)return;
+  if(triggering||starting)return;
   if(q.armed){
     const expired=q.expired(events,n);
     if(expired.length){
-      expired.forEach(e=>q.claim(e));
-      warn('未放送のまま実行時間を過ぎました。手動放送をご確認ください。 '+expired.map(e=>e.time+' '+e.train.id+' '+labels[e.kind]).join('、'));
+      expired.forEach(e=>q.mark(e,'missed'));
+      saveQueue();paintUpcoming();
     }
-    for(const e of events.filter(e=>q.eligible(e)&&e.at>n&&e.at-n<300000).slice(0,4)){
-      if(warmed.has(e.key))continue;
-      warmed.add(e.key);
-      try{const p=plan(e.train,e.kind);player.preload(p).catch(()=>warn(e.time+' '+e.train.id+'の事前読込に失敗しました。接続を確認してください。'))}catch(err){warn(err.message)}
-    }
+    prefetch(n);
   }
   if(player.busy)return;
-  const e=q.due(events,n);
-  if(e&&q.claim(e)){
-    triggering=true;
-    try{await sound(plan(e.train,e.kind),'自動 ｜ '+short(e.train)+' ／ '+labels[e.kind],true,{t:e.train,k:e.kind,event:e})}
-    catch(err){if(err.name!=='AbortError')warn(e.time+' '+e.train.id+' '+labels[e.kind]+' は放送できませんでした。'+err.message)}
-    finally{triggering=false}
+  const e=needsTap?null:q.due(events,n);
+  if(e){
+    await dispatchScheduled(e);
   }else if(nextRepeat&&nextRepeat.at<=n){
     const r=nextRepeat;nextRepeat=null;
-    if(n-r.at>120000){warn('予定時刻を過ぎたため自由放送の繰り返しを停止しました。');return}
+    if(n-r.at>windowMs){warn('予定時刻を過ぎたため自由放送の繰り返しを停止しました。');return}
     await freePlay(r.item,r.left,r.interval,true);
   }else repeatUI.tick();
 }
@@ -310,7 +470,7 @@ function editTimes(kind){
   <h3>自動放送の開始時刻</h3>
   <p class="note">変更する時刻だけを入力してください。遅れ分数だけでは開始時刻は変わりません。</p>
   <div class="gateTimes">${kinds.map((k,i)=>`<div><label>${labels[k]}<input type="time" id="time-${k}" value="${esc(c.times[k])}"></label><div class="result" id="result-${k}"></div><small>${rules[i]}</small>${btn('clear',i?'連動に戻す':'所定に戻す','','link','data-kind="'+k+'"')}</div>`).join('')}</div>
-  <p class="note">当日分のみ有効です。自動放送済みの項目は時刻を変更しても再実行されません。</p>
+  <p class="note">変更は当日限りです。放送済みでも開始時刻を変更すると、連動する項目を含めて再予約します。現在の分より前の時刻には放送しません。</p>
   <p class="error" id="timeError"></p>
   <div class="end">${btn('close','キャンセル')}${btn('apply','反映する','check','primary','id="apply"')}</div>`);
   updateTimeForm();
@@ -342,10 +502,10 @@ function schedule(){
   const count=events.filter(e=>e.enabled).length;
   $('root').innerHTML=`<div class="panel schedule"><div class="title spread"><h2>${icon('time')}本日の放送予定</h2><span>${day}　自動 ${count} / ${events.length} 件</span></div>
     <p class="note">列車を選ぶと放送卓に移動します。接近・到着は随時放送です。</p>
-    <div class="tableBox"><table><thead><tr><th>開始</th><th>放送種別</th><th>列車</th><th>乗り場</th><th>放送言語</th><th>自動</th></tr></thead>
-    <tbody>${events.map(e=>`<tr class="${e.enabled?'':'dim'}"><td class="numeric">${e.time}</td><td>${labels[e.kind]}</td>
+    <div class="tableBox"><table><thead><tr><th>開始</th><th>放送種別</th><th>列車</th><th>乗り場</th><th>放送言語</th><th>自動</th><th>実行状況</th></tr></thead>
+    <tbody>${events.map((e,i)=>`<tr class="${e.enabled?'':'dim'}"><td class="numeric">${e.time}</td><td>${labels[e.kind]}</td>
     <td>${btn('select',esc(e.train.label),'','link','data-id="'+e.train.id+'"')}</td><td>${config[e.train.id].platform}番</td>
-    <td>${langTag(config[e.train.id].lang)}</td><td><label class="toggle"><input aria-label="${e.train.id} ${labels[e.kind]}の自動放送" type="checkbox" data-auto="${e.kind}" data-id="${e.train.id}" ${e.enabled?'checked':''}><i></i></label></td></tr>`).join('')}</tbody></table></div></div>`;
+    <td>${langTag(config[e.train.id].lang)}</td><td><label class="toggle"><input aria-label="${e.train.id} ${labels[e.kind]}の自動放送" type="checkbox" data-auto="${e.kind}" data-id="${e.train.id}" ${e.enabled?'checked':''}><i></i></label></td><td data-run-state="${i}">${resultLabel(e)}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 function settings(){
   const iso=jst(now());
@@ -370,17 +530,18 @@ function setClock(test){
     if(!Number.isFinite(target))throw Error('確認する日時を選択してください。');
   }
   stop();
-  if(!clockTest)realClaims=new Set(q.claims);
+  if(!clockTest)realQueue=q;
   clockTest=test;offset=test?target-Date.now():0;
-  q.claims=test?new Set():new Set(realClaims);
+  q=test?new SessionQueue():realQueue;
   if(test){
+    q.observed=minuteStart(now());
     if(day!==dayKey(now()))config=defaults(cat.trains);
     day=dayKey(now());rebuild();
   }else restore();
   close();paintClock();applyPreferences();armUI();render();
   toast('時計を変更しました。自動放送は停止中です。');
 }
-let realClaims=new Set();
+let realQueue=q;
 function applyPreferences(){
   player.setVolume(prefs.volume/100);player.setRate(prefs.rate);player.setCompression(prefs.compress);
   document.querySelectorAll('[data-volume]').forEach(x=>x.textContent=prefs.volume+'%');
@@ -511,6 +672,10 @@ async function act(b){
     case 'preview':case 'play':{
       const p=plan(train(),kind),title=short(train())+' ／ '+labels[kind];
       if($('dialog').open)close();
+      if(a==='play'){
+        const pending=events.find(e=>e.train.id===current&&e.kind===kind&&q.status(e)==='retry');
+        if(pending&&!player.busy&&!triggering){q.mark(pending,'cancelled');saveQueue();paintUpcoming()}
+      }
       return sound(p,(a==='preview'?'試聴 ｜ ':'手動 ｜ ')+title,false,{t:train(),k:kind});
     }
     case 'import':$('audioFile').click();break;
@@ -577,6 +742,10 @@ function listen(){
     if(x.id==='compress'){prefs.compress=x.checked;applyPreferences();remember()}
   });
   $('arm').onclick=()=>activate().catch(showError);
+  $('retryAudio').onclick=()=>resumeAudio().catch(showError);
+  $('ackIssues').onclick=()=>{alertClosed=$('autoIssues').dataset.list;paintIssues()};
+  $('showPlan').onclick=()=>{view='time';render()};
+
   $('stop').onclick=()=>{stop();toast('再生・繰り返し・自動放送を停止しました。')};
   $('dialogStop').onclick=$('stop').onclick;
   $('controls').onclick=settings;
@@ -589,9 +758,25 @@ function listen(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').open)stop()});
   document.addEventListener('visibilitychange',()=>{
     if(automaticActive()&&document.hidden)warn('画面が背面に移りました。自動放送中はこのタブを前面に表示してください。');
-    if(!document.hidden){keepAwake();tick().catch(showError)}
+    if(!document.hidden&&!suspended){
+      keepAwake();
+      if(q.armed&&!player.busy&&(needsTap||player.context?.state!=='running'))resumeAudio().catch(showError);
+      tick().catch(showError);
+    }
   });
-  addEventListener('pagehide',stop);
+  addEventListener('online',()=>{warmed=new Map();q.expedite();tick().catch(showError)});
+  addEventListener('pagehide',()=>{
+    // Preserve the operator's intent and the played keys on a reload, but
+    // release hardware and the cross-tab lock. Never restart route repeats.
+    saveQueue();suspended=true;epoch++;nextRepeat=null;repeatUI.reset();
+    q.disarm();releaseIdle();player.stop();
+  });
+  addEventListener('pageshow',event=>{
+    if(!event.persisted||!suspended)return;
+    suspended=false;needsTap=false;
+    q=new SessionQueue();q.observed=minuteStart(now());openQueue();saveQueue();armUI();
+    warn('画面に戻りました。放送予定を確認して自動放送を開始してください。');
+  });
   addEventListener('offline',()=>warn('ネットワークに接続できません。未読込の音声は再生できません。'));
 }
 async function boot(){
@@ -619,7 +804,9 @@ async function boot(){
     modal,close,esc,btn,langTag,showError,warn});
   restore();applyPreferences();
   current??=events.find(e=>e.at>=now()&&e.enabled)?.train.id||cat.trains.find(t=>!t.terminal).id;
-  listen();render();armUI();$('arm').disabled=false;
+  const resumeAfter=openQueue();
+  listen();render();armUI();
+  if(resumeAfter!==null)activate(resumeAfter).catch(showError);
   setInterval(pulse,500);
 }
 boot().catch(err=>{

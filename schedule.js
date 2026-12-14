@@ -29,19 +29,74 @@ export function timetable(trains,cfg,day){
     const c=cfg[t.id],times=gateTimes(t,c.times);
     for(const kind of kinds){
       const time=times[kind];
-      rows.push({train:t,kind,time,enabled:c.auto[kind],at:Date.parse(day+'T'+time+':00+09:00'),key:[day,t.id,kind].join('/')});
+      rows.push({train:t,kind,time,enabled:c.auto[kind],at:Date.parse(day+'T'+time+':00+09:00'),key:[day,t.id,kind,time].join('/')});
     }
   }
   return rows.sort((a,b)=>a.at-b.at||a.train.time.localeCompare(b.train.time));
 }
-// A claim is for the train and announcement, even when the operator later retimes it.
+// Reservations are local to this tab and service day. A changed scheduled
+// minute is a different occurrence; platform/language edits never re-arm one.
+export const windowMs = 120000;
+export const minuteStart = t => Math.floor(t/60000)*60000;
 export class SessionQueue {
-  constructor(){this.after=Infinity;this.claims=new Set()}
-  arm(stamp){this.after=stamp}
-  disarm(){this.after=Infinity}
-  eligible(e){return e.enabled&&e.at>this.after&&!this.claims.has(e.key)}
-  due(rows,now){return rows.find(e=>this.eligible(e)&&e.at<=now&&now-e.at<=120000)}
-  expired(rows,now){return rows.filter(e=>this.eligible(e)&&now-e.at>120000)}
-  claim(e){if(!this.eligible(e))return false;this.claims.add(e.key);return true}
+  constructor(){this.after=Infinity;this.records=new Map()}
   get armed(){return Number.isFinite(this.after)}
+  arm(stamp){this.after=minuteStart(stamp)-1}
+  disarm(){this.after=Infinity}
+  // A cached earlier entry script may still import this unversioned module.
+  get claims(){return this.legacyClaims??=new Set()}
+  set claims(value){this.legacyClaims=value}
+  claim(e){if(!this.eligible(e))return false;this.claims.add(e.key);return true}
+  status(e){return this.records.get(e.key)?.state}
+  mark(e,state){this.records.set(e.key,{state})}
+  retry(e,stamp){
+    const count=(this.records.get(e.key)?.count||0)+1;
+    const wait=Math.min(15000,2000*2**Math.min(count-1,3));
+    this.records.set(e.key,{state:'retry',count,at:stamp+wait});
+  }
+  expedite(){
+    for(const r of this.records.values())if(r.state==='retry')r.at=0;
+  }
+  eligible(e){
+    const status=this.status(e);
+    return e.enabled && e.at>this.after && !this.legacyClaims?.has(e.key) && (!status || status==='retry');
+  }
+  due(rows,stamp){
+    const due=rows.filter(e=>this.eligible(e)&&e.at<=stamp&&stamp-e.at<=windowMs);
+    // Give another due announcement a chance before retrying a failed one.
+    return due.find(e=>!this.status(e)) || due.find(e=>this.records.get(e.key).at<=stamp);
+  }
+  expired(rows,stamp){return rows.filter(e=>this.eligible(e)&&stamp-e.at>windowMs)}
+  reschedule(before,after,stamp){
+    const old=new Map(before.map(e=>[e.train.id+'/'+e.kind,e]));
+    for(const e of after){
+      const prev=old.get(e.train.id+'/'+e.kind);
+      if(!prev)continue;
+      if(!e.enabled&&this.status(e)==='retry')this.records.delete(e.key);
+      if(prev.key===e.key){
+        if(!prev.enabled && e.enabled && !this.status(e) && e.at<minuteStart(stamp))
+          this.mark(e,'past');
+        continue;
+      }
+      if(this.status(prev)==='retry')this.records.delete(prev.key);
+      if(this.status(e)==='past'&&e.at>=minuteStart(stamp))this.records.delete(e.key);
+      if(!this.status(e)&&e.at<minuteStart(stamp))this.mark(e,'past');
+    }
+  }
+  snapshot(day){
+    return {day,after:this.armed?this.after:null,observed:this.observed,records:[...this.records]};
+  }
+  restore(saved,day){
+    if(saved?.day!==day || !Array.isArray(saved.records))return;
+    const valid=['playing','done','interrupted','cancelled','missed','past','retry'];
+    for(const entry of saved.records){
+      if(!Array.isArray(entry))continue;
+      const [key,r]=entry;
+      if(typeof key!=='string' || !key.startsWith(day+'/') || !valid.includes(r?.state))continue;
+      if(r.state==='retry' && (!Number.isFinite(r.at)||!Number.isInteger(r.count)))continue;
+      // The old page disappeared after audio could be heard. Require review
+      // rather than guessing that playback never started.
+      this.records.set(key,r.state==='playing'?{state:'interrupted'}:r);
+    }
+  }
 }

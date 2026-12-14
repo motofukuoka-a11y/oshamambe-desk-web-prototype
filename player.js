@@ -5,7 +5,8 @@ const frames = ms => Math.ceil(HZ * ms / 1000);
 const maxCache = 32 * 1024 * 1024;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const aborted = () => new DOMException('再生を停止しました。', 'AbortError');
-const unlockMessage = '音声を開始できません。「音声を有効にする」を押してください。';
+const unlockMessage = '端末で音声を開始できません。画面を前面に戻して再開してください。';
+const permissionError = () => Object.assign(Error(unlockMessage),{needsGesture:true});
 
 function zerosAfter(a) {
   let i = a.length;
@@ -391,7 +392,7 @@ export class Player {
         if (ctx.state !== 'running') throw Error();
         this.unlocked = true;
       } catch {
-        throw Error(unlockMessage);
+        throw permissionError();
       } finally {
         if (silent) {
           media.pause();
@@ -405,10 +406,10 @@ export class Player {
     finally { this.unlocking = null; }
   }
 
-  play(plan) {
+  play(plan, guard = null) {
     if (this.busy) return Promise.reject(Error('再生中の放送が終了するまでお待ちください。'));
     return new Promise((resolve, reject) => {
-      const job = this.job = {resolve, reject, state:'loading', elapsed:0, duration:0};
+      const job = this.job = {resolve, reject, guard, state:'loading', elapsed:0, duration:0};
       this._report(job);
       this._start(job, plan).catch(error => this._finish(job, error));
     });
@@ -421,11 +422,13 @@ export class Player {
   async _start(job, plan) {
     const [, parts] = await Promise.all([this.unlock(), this._parts(plan)]);
     if (this.job !== job) return;
+    if (job.guard && !job.guard()) throw aborted();
     const pcm = assemble(plan, parts);
     job.duration = pcm.length / HZ;
     job.url = URL.createObjectURL(wav(pcm));
     const media = this.media;
     media.src = job.url;
+    media.onplaying = () => { if (this.job === job) job.began = true; };
     media.defaultPlaybackRate = media.playbackRate = this.rate;
     media.preservesPitch = media.webkitPreservesPitch = true;
     media.onended = () => {
@@ -435,9 +438,13 @@ export class Player {
       if (media.error) this._finish(job, Error('音声を再生できませんでした。'));
     };
     try { await deadline(media.play(), 8000, unlockMessage); }
-    catch {
-      if (this.job === job) this.unlocked = false;
-      throw Error(unlockMessage);
+    catch (error) {
+      if (this.job !== job) return;
+      if (error.name === 'NotAllowedError' || error.name === 'SecurityError' || this.context.state !== 'running') {
+        this.unlocked = false;
+        throw permissionError();
+      }
+      throw Error('音声の再生を開始できませんでした。');
     }
     if (this.job !== job) return;
     job.state = 'playing';
@@ -460,7 +467,8 @@ export class Player {
     this.job = null;
     if (job.url) {
       const media = this.media;
-      media.onended = media.onerror = null;
+      job.began ||= media.currentTime > 0 || job.state === 'playing';
+      media.onplaying = media.onended = media.onerror = null;
       media.pause();
       media.removeAttribute('src');
       media.load();
@@ -469,7 +477,12 @@ export class Player {
     if (!error) job.elapsed = job.duration;
     job.state = error && error.name !== 'AbortError' ? 'error' : 'idle';
     this._report(job, error);
-    if (error) job.reject(error);
+    if (error) {
+      // Only a positively unstarted item is eligible for another automatic try.
+      const failure=Object.assign(Error(error.message),{name:error.name,
+        neverStarted:!job.began,needsGesture:!!error.needsGesture});
+      job.reject(failure);
+    }
     else job.resolve();
   }
 
