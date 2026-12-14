@@ -1,8 +1,11 @@
 // A route belongs to a single originating train and, for a transfer, one
 // outbound train. Neither the selected tab nor the arrival checkboxes own it.
-export function makeRepeats({trains,table,assets,getConfig,player,sound,pulse,available,lock,releaseIdle,
+export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,pulse,available,lock,releaseIdle,
                              keepAwake,deadline,abortPending,modal,close,esc,btn,langTag,showError,warn}){
   const routes=new Map();
+  // A tab opened during deployment may still have the previous entry script.
+  // Keep the ordinary timetable available until the repeat catalog is ready.
+  const scripts=new Map(catalog?.materials?.map(m=>[m.id,m.text]));
   let timer,alarm=Infinity;
   const bar=document.getElementById('repeatRunning');
   const label=r=>r.target?'乗換繰り返し':'改札繰り返し';
@@ -13,22 +16,61 @@ export function makeRepeats({trains,table,assets,getConfig,player,sound,pulse,av
     if(!routes.has(key))routes.set(key,{key,from,target,to:target?trains.get(target):from,enabled:false,seconds:10,job:null});
     return routes.get(key);
   };
+  function delayNotice(minutes,reason){
+    const notice=table.notices?.[reason]?.[minutes];
+    const original=catalog.notices[reason]?.[minutes];
+    if(!original||!Array.isArray(notice?.ja)||notice.ja.length!==1||!Array.isArray(notice.en)
+       ||notice.en.length!==original.en.length||notice.en.length!==(reason?2:1))
+      throw Error('この遅れ理由・時分の繰り返し音声が未登録です。設定を確認してください。');
+    // Only the Japanese lead-in changes. English reuses the start announcement's
+    // exact minute and cause recordings, in the same order.
+    const start=scripts.get(original.ja[0]);
+    const text='現在列車は、'+start?.replace(/^列車は(?:現在|、)/,'');
+    if(!start||notice.ja[0]?.text!==text||notice.en.some((record,i)=>
+        record?.id!==original.en[i]||record.text!==scripts.get(record.id)))
+      throw Error('繰り返し案内の遅れ理由・時分が改札開始の原稿と一致しません。');
+    return notice;
+  }
   function plan(r){
-    const c=getConfig(),n=c[r.to.id].platform,language=c[r.from.id].lang;
-    const pair=table?.[r.target?'transfer':'gate']?.[r.to.id]?.[n];
-    const platformMatches=(text,pattern)=>{
-      const numbers=[...(text||'').matchAll(pattern)];
-      return numbers.length===1&&numbers[0][1]===String(n);
-    };
-    if(!platformMatches(pair?.ja?.text,/(\d+)番乗り場/g)||!platformMatches(pair?.en?.text,/\bPlatform\s+(\d+)\b/g))
-      throw Error('原稿の乗り場番号を確認できないため、繰り返し放送を中止しました。');
-    const languages=language==='ja-en'?['ja','en']:[language];
-    const tracks=languages.map((lang,i)=>{
-      const record=pair?.[lang];
-      if(!record?.text||!assets[record.id])throw Error('この列車・乗り場の繰り返し音声を読み込めません。画面を再読み込みしてください。');
-      return {id:record.id,gapMs:i?550:0,en:lang==='en'};
-    });
-    return {tracks,text:languages.map(lang=>pair[lang].text).join('\n'),smooth:true,join:'arrival'};
+    if(!table||!catalog)throw Error('繰り返し音声の目録を取得できません。再読み込みしてください。');
+    const c=getConfig(),to=r.to,n=c[to.id].platform,language=c[r.from.id].lang;
+    if(to.terminal||(r.target&&!r.from.connections.includes(to.id))||!['ja','en','ja-en'].includes(language))
+      throw Error('繰り返し放送の対象列車と言語を確認してください。');
+    if(![1,2,3,4].includes(n))throw Error('乗り場は1〜4番で選択してください。');
+    const pair=table[r.target?'transfer':'gate']?.[to.id]?.[n];
+    // Keep the scheduled departure time even after a gate time change or delay.
+    const [h,m]=to.time.split(':').map(Number);
+    const name=(to.route_prefix||'')+to.dest+'行き'+(to.num?'特急北斗'+to.num+'号':'普通列車');
+    const title=`繰り返しご案内いたします。${h}時${m}分発、${name}`;
+    const ja=title+(r.target?`は、${n}番乗り場からのお乗り換えです。`:
+      `、只今改札中です。ご利用のお客様は${n}番乗り場へおいでください。`);
+    const start=scripts.get(catalog.service[to.id]?.[n]?.stem?.en?.[0]);
+    const enName=start?.replace(/^Boarding is now open for the /,'').replace(/\.$/,'');
+    const en=r.target?`Once again, passengers transferring to the ${enName}, please proceed to Platform ${n}.`:
+      `Once again, boarding is in progress for the ${enName}. Please proceed to Platform ${n}.`;
+    if(!start||pair?.ja?.text!==ja||pair?.en?.text!==en)
+      throw Error('繰り返し原稿の列車または乗り場番号が設定と一致しません。画面を再読み込みしてください。');
+    const minutes=r.target?0:c[to.id].delay;
+    if(!Number.isInteger(minutes)||minutes<0||minutes>999)throw Error('遅れ時分を確認してください。');
+    const notice=minutes?delayNotice(minutes,c[to.id].reason??''):null;
+    const tracks=[],paragraphs=[];
+    for(const lang of language.split('-')){
+      const en=lang==='en',separator=en?' ':'';
+      let parts=[pair[lang]];
+      if(notice){
+        const lead=table.gate_lead?.[to.id]?.[lang],end=table.gate_end?.[n]?.[lang];
+        if(!lead?.text||!end?.text||lead.text+separator+end.text!==pair[lang].text)
+          throw Error('遅延時の繰り返し音声が列車・乗り場の原稿と一致しません。');
+        parts=[lead,...notice[lang],end];
+      }
+      parts.forEach((record,i)=>{
+        if(!record?.text||!Object.hasOwn(assets,record.id)||!assets[record.id])
+          throw Error('この列車・乗り場の繰り返し音声を読み込めません。画面を再読み込みしてください。');
+        tracks.push({id:record.id,gapMs:i?90:tracks.length?550:0,en});
+      });
+      paragraphs.push(parts.map(record=>record.text).join(separator));
+    }
+    return {tracks,text:paragraphs.join('\n'),smooth:true,join:'arrival'};
   }
 
   function status(r){

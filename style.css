@@ -258,3 +258,22 @@ html:has(#repeatRunning:not([hidden])) {scroll-padding-bottom:calc(26vh + 10px)}
 #audioRecovery{background:#432127;border-color:#a04958;color:#ffd5dc;position:sticky;top:4px;z-index:5}
 [data-run-state]{white-space:nowrap}
 @media(max-width:650px){.autoMessage{padding:12px}.autoMessage .row{width:100%}.autoMessage button{flex:1}.station>span{line-height:1.55;text-align:right}}
+
+/* Free announcements are prepared in AIR. Filtering never changes playback IDs. */
+.freeToolbar{padding:16px 24px;display:flex;gap:10px 20px;align-items:start;justify-content:space-between;flex-wrap:wrap}
+.freeToolbar .tabs{max-width:100%;flex-shrink:0}
+.freeToolbar .tabs button{min-height:40px}
+.freeToolbar .tabs span{font-feature-settings:"tnum";font-size:12px;color:var(--muted)}
+.freeToolbar .tabs .active span,.freeGrid [data-generation="precision"] b{color:var(--green)}
+.freeToolbar details{max-width:40em;font-size:13px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
+.freeToolbar details[open]{flex-basis:100%;max-width:none}
+.freeToolbar summary{color:var(--blue);padding:10px 0}
+.freeToolbar details p+p{margin-top:6px}
+.freeGrid .spread>small:last-child{flex-shrink:0}
+@media(max-width:690px){
+  .freeToolbar{padding:14px 12px 0;gap:0}
+  .freeToolbar .tabs{width:100%}
+  .freeToolbar .tabs button{padding:6px 3px;gap:4px;font-size:12px;flex:auto}
+  .freeToolbar .tabs span{font-size:11px}
+  .freeGrid .spread{flex-wrap:wrap;gap:6px}
+}

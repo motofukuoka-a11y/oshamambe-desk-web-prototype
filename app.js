@@ -1,7 +1,7 @@
 import {Player} from './player.js?v=20261214-2';
-import {makeRepeats} from './repeat-ui.js';
+import {makeRepeats} from './repeat-ui.js?v=20261214-precision-1';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261214-2';
-import {buildPlan,availableDelays,connectionDirection} from './planner.js';
+import {buildPlan,availableDelays,connectionDirection} from './planner.js?v=20261214-precision-1';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -550,21 +550,73 @@ function applyPreferences(){
 }
 const items=()=>[...cat.free,...cat.manual,...custom];
 function itemPlan(item){return item.plan||{text:item.text,tracks:[{id:item.id}]}}
+let freeFilter='all';
+const matchesPrecision=new WeakSet();
+// Some older public recordings are byte-identical to a checked AIR take.
+// Only show the match for that exact audio, language and original script.
+async function checkFreeMatches(){
+  if(!globalThis.crypto?.subtle)return;
+  for(const item of cat.free){
+    const audio=assets[item.id];
+    if(item.generationMode!=null||!audio?.precisionMatch||!audio.sha256)continue;
+    const raw=new TextEncoder().encode(JSON.stringify([audio.sha256,item.lang,item.text]));
+    const hash=await crypto.subtle.digest('SHA-256',raw);
+    const hex=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+    if(hex===audio.precisionMatch)matchesPrecision.add(item);
+  }
+}
+function freeMode(item){
+  if(!cat.free.includes(item))return 'other';
+  return item.generationMode==='precision'||matchesPrecision.has(item)?'precision':'normal';
+}
+function freeSource(item){
+  if(custom.includes(item))return '一時追加';
+  if(!cat.free.includes(item))return '案内ライブラリ';
+  if(matchesPrecision.has(item))return '高精度版と一致';
+  return item.generationMode==='precision'?'高精度生成':'通常生成';
+}
+function filterFree(mode){
+  freeFilter=mode;
+  for(const tab of document.querySelectorAll('[data-do="freeFilter"]')){
+    const on=tab.dataset.id===mode;
+    tab.setAttribute('aria-pressed',String(on));tab.classList.toggle('active',on);
+  }
+  let visible=0;
+  for(const card of document.querySelectorAll('.freeGrid [data-generation]')){
+    card.hidden=mode!=='all'&&mode!==card.dataset.generation;
+    if(!card.hidden)visible++;
+  }
+  $('freeEmpty').hidden=visible>0;
+  $('freeEmpty').textContent=visible?'':(mode==='precision'?'高精度生成':mode==='normal'?'通常生成':'自由放送')+'の公開音声がありません。AIR版で音声を準備・登録し、「自由放送をWEBに反映」で公開してください。';
+}
 function freeView(){
   $('root').innerHTML=`<div class="panel"><div class="spread title"><h2>${icon('mic')}自由放送</h2>
     ${btn('import','音声を追加','upload')}</div>
     <div class="freeControls"><div class="sliders">${sliders()}</div>
       <label>放送回数<select id="repeat">${[1,2,3,4,5,6,7,8,9,10].map(i=>opt(i,i+'回',repeats)).join('')}</select></label>
       <label>繰り返し間隔<select id="interval">${[1,2,3,5,10,15,20,30,60].map(i=>opt(i,i+'分',interval)).join('')}</select></label>
-    </div><p class="note">Mac版で作成した音声を追加できます。追加分はこの画面の再読み込みまで有効です。繰り返し中止は「全停止」です。</p>
+    </div>
+    <div class="freeToolbar">
+      <div class="tabs" role="group" aria-label="公開音声を生成方法で絞り込む">
+        ${[['all','すべて'],['normal','通常生成'],['precision','高精度生成']].map(([key,name])=>
+          btn('freeFilter',name+' <span>'+items().filter(x=>key==='all'||freeMode(x)===key).length+'</span>','','','data-id="'+key+'"')).join('')}
+      </div>
+      <details><summary>音声の生成とWEBへの反映</summary>
+        <p>放送デスク AIR の「自由放送」で生成方法を選び、「音声を準備」を押します。登録後に「自由放送をWEBに反映」で公開すると、この一覧に表示されます。</p>
+        <p>高精度生成では、日本語・英語の生成音声をAIRで文字起こしし、原稿と合わない言語だけを再生成します。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
+        <p>「音声を追加」で読み込んだファイルはこの端末でのみ使えます。再読み込みで消えます。繰り返しの中止は「全停止」です。</p>
+      </details>
+    </div>
+    <p class="note" id="freeEmpty" role="status" hidden></p>
     <input type="file" accept="audio/*,.flac" id="audioFile" hidden multiple>
     <div class="freeGrid">${items().map((item,i)=>{
       const attrs=`data-id="${i}"`;
-      return `<article><div class="spread"><small>${i<cat.free.length?'登録済み':custom.includes(item)?'一時追加':'案内ライブラリ'}　${langTag(item.lang)}</small><small>${mmss(item.duration||assets[item.id]?.duration)}</small></div>
+      return `<article data-generation="${freeMode(item)}"><div class="spread"><small><b>${freeSource(item)}</b>　${langTag(item.lang)}</small><small>${mmss(item.duration||assets[item.id]?.duration)}</small></div>
       <h3>${esc(item.title)}</h3>${/12\/11/.test(item.title)?'<em>日付指定の過去の案内です。放送前に内容を確認してください。</em>':''}
       <details><summary>放送原稿</summary><p class="transcript">${esc(item.text||'原稿なし')}</p></details>
       <div class="end">${custom.includes(item)?btn('removeTemp','削除','','plain',attrs):''}${btn('hearFree','試聴','phones','',attrs)}${btn('playFree','放送','play','play',attrs)}</div></article>`;
     }).join('')}</div></div>`;
+  filterFree(freeFilter);
 }
 async function freePlay(item,left,gap,auto=false){
   if(!item||player.busy)throw Error('再生中の音声が終了してから操作してください。');
@@ -589,7 +641,7 @@ async function upload(files,editor=false){
       custom.push(item);if(editor)addClip(item);
     }catch(e){player.removeFile(id);showError(e)}
   }
-  if(view==='mic')freeView();
+  if(view==='mic'){freeFilter='all';freeView()}
   if(view==='wave')materials();
 }
 function materials(){
@@ -643,6 +695,7 @@ async function act(b){
   const item=items()[+id];
   switch(a){
     case 'view':view=id;render();break;
+    case 'freeFilter':filterFree(id);break;
     case 'select':goTrain(id);break;
     case 'dismiss':warn('');break;
     case 'filter':filter=id;desk();$('roster').scrollTop=0;break;
@@ -706,7 +759,7 @@ async function act(b){
       const p=mixPlan(),title=mixTitle.trim()||'組み合わせ放送 '+(custom.length+1);
       const duration=await player.preload(p);
       custom.push({title,text:p.text,id:crypto.randomUUID(),lang:'file',duration,plan:p});
-      mix=[];mixTitle='';view='mic';render();toast('自由放送に追加しました。再読み込みで解除されます。');break;
+      mix=[];mixTitle='';view='mic';freeFilter='all';render();toast('自由放送に追加しました。再読み込みで解除されます。');break;
     }
   }
 }
@@ -789,16 +842,21 @@ async function boot(){
     return r.json();
   }));
   if([...cat.free,...cat.manual,...cat.materials].some(x=>!assets[x.id]))throw Error('音声目録の更新中です。時間をおいて再読み込みしてください。');
+  // This optional label must never block timetable playback.
+  await checkFreeMatches().catch(()=>{});
   trains=new Map(cat.trains.map(t=>[t.id,t]));
   player=new Player(assets,output);
   let table;
   try{
-    const r=await fetch('./repeat.json',{cache:'no-cache'});
+    const version='20261214-precision-1';
+    const r=await fetch('./repeat.json?v='+version,{cache:'no-cache'});
     if(!r.ok)throw Error();
-    table=await r.json();
+    const data=await r.json();
+    if(data.version!==version||!data.gate_lead||!data.gate_end||!data.notices)throw Error();
+    table=data;
   }catch{warn('繰り返し音声の目録を取得できません。再読み込みしてください。')}
   const pulse=()=>tick().catch(showError);
-  repeatUI=makeRepeats({trains,table,assets,getConfig:()=>config,player,sound,pulse,
+  repeatUI=makeRepeats({trains,table,assets,catalog:cat,getConfig:()=>config,player,sound,pulse,
     available:()=>!player.busy&&!triggering,lock:acquireLock,releaseIdle,keepAwake,deadline:nextDeadline,
     abortPending:job=>{if(activeRequest?.repeatJob===job&&outputState==='loading')player.stop()},
     modal,close,esc,btn,langTag,showError,warn});
