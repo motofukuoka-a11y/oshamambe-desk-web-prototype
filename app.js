@@ -1,7 +1,7 @@
 import {Player} from './player.js?v=20261214-2';
-import {makeRepeats} from './repeat-ui.js?v=20261215-prosody-1';
+import {makeRepeats} from './repeat-ui.js?v=20261215-reading-1';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261214-2';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes} from './planner.js?v=20261215-prosody-1';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes} from './planner.js?v=20261215-reading-1';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -848,7 +848,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v=20261215-prosody-1',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v=20261215-reading-1',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
@@ -859,7 +859,7 @@ async function boot(){
   player=new Player(assets,output);
   let table;
   try{
-    const version='20261215-prosody-1';
+    const version='20261215-reading-1';
     const r=await fetch('./repeat.json?v='+version,{cache:'no-cache'});
     if(!r.ok)throw Error();
     const data=await r.json();
