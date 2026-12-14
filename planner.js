@@ -1,6 +1,7 @@
 // AIR's active scripts and voice selections are resolved at export time.
 // Build each plan afresh so a changed platform can never reuse another plan.
 const indices = new WeakMap();
+export const arrivalApologyMinutes = 10;
 
 function indexFor(catalog) {
   if (!indices.has(catalog)) {
@@ -54,7 +55,7 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
     const en = language === 'en';
     let codes, delayJoin = false;
     if (kind === 'arrival') {
-      const base = catalog.arrival[trainId][minutes > 0 ? 'late' : 'normal'];
+      const base = catalog.arrival[trainId][minutes >= arrivalApologyMinutes ? 'late' : 'normal'];
       codes = [...base[language]];
       for (const target of train.connections) {
         if (local.connections?.[target] === false) continue;

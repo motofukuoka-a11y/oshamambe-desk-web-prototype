@@ -1,7 +1,7 @@
 import {Player} from './player.js?v=20261214-2';
-import {makeRepeats} from './repeat-ui.js?v=20261214-precision-1';
+import {makeRepeats} from './repeat-ui.js?v=20261215-prosody-1';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261214-2';
-import {buildPlan,availableDelays,connectionDirection} from './planner.js?v=20261214-precision-1';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes} from './planner.js?v=20261215-prosody-1';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -64,7 +64,8 @@ function restore(){
     for(const t of cat.trains){
       const c=old.config?.[t.id];
       if(!c||![1,2,3,4].includes(c.platform)||!Object.hasOwn(languages,c.lang))continue;
-      if(c.delay!==0&&!availableDelays(cat,c.reason).includes(c.delay))continue;
+      if(t.terminal ? !Number.isInteger(c.delay)||c.delay<0||c.delay>999 :
+        c.delay!==0&&!availableDelays(cat,c.reason).includes(c.delay))continue;
       if(!c.auto||!c.connections||!c.times)continue;
       try{gateTimes(t,c.times);config[t.id]=c}catch{}
     }
@@ -432,7 +433,7 @@ function desk(){
         <div class="platforms"><label>乗り場 ${c.platform===t.platform?'':'<em>変更中</em>'}</label>
         <div class="tabs">${[1,2,3,4].map(n=>btn('platform',n,'',selected(c.platform,n),`data-id="${n}" aria-label="${n}番乗り場" aria-pressed="${c.platform===n}"`)).join('')}</div></div></div>
         <div class="spread bottom"><div class="tabs languages">${Object.entries(languages).map(([k,l])=>btn('language',l,'',selected(c.lang,k),'data-id="'+k+'"')).join('')}</div>
-        ${t.terminal?'<small>到着放送のみ</small>':btn('times',c.delay?c.delay+'分遅れ ／ 時刻設定':'遅れ・時刻設定','clock',c.delay?'amber':'')}</div>
+        ${btn('times',t.terminal?(c.delay?c.delay+'分遅れ ／ 変更':'遅れ設定'):(c.delay?c.delay+'分遅れ ／ 時刻設定':'遅れ・時刻設定'),'clock',c.delay?'amber':'')}</div>
       </section>
       <section class="panel announcements"><div class="spread title"><h2>放送メニュー</h2><small>${t.terminal?'手動放送':Object.values(c.times).some(Boolean)?'時刻指定あり':'所定時刻'} ・ ${langTag(c.lang)}</small></div>
         ${kindsHere.map(k=>{
@@ -462,40 +463,46 @@ function connections(t){
 function editTimes(kind){
   const c=conf(),t=train();
   const rules=['所定発車の10分前','改札開始の5分後','改札中の2分後'];
-  modal('遅れ・放送時刻の設定',`<p class="dialogTrain">${esc(t.label)}</p>
-  <div class="fields"><label>遅れ（分）<input type="number" id="delay" inputmode="numeric" step="1" min="0" max="79" value="${c.delay}"></label>
-  <label>遅れ理由<select id="reason">${['',...cat.reasons].map(r=>opt(r,r||'理由なし',c.reason)).join('')}</select></label></div>
+  modal(t.terminal?'到着放送の遅れ設定':'遅れ・放送時刻の設定',`<p class="dialogTrain">${esc(t.label)}</p>
+  <div class="fields"><label>遅れ（分）<input type="number" id="delay" inputmode="numeric" step="1" min="0" max="${t.terminal?999:79}" value="${c.delay}"></label>
+  ${t.terminal?'':`<label>遅れ理由<select id="reason">${['',...cat.reasons].map(r=>opt(r,r||'理由なし',c.reason)).join('')}</select></label>`}</div>
   <div class="row quick">${[0,3,5,10,15,20,30,60].map(n=>btn('minutes',n===0?'定刻':n+'分','','','data-id="'+n+'"')).join('')}</div>
-  <p id="ranges" class="note"></p>
+  <p class="note">到着時のお詫びは${arrivalApologyMinutes}分以上の遅れで入ります。</p>
+  ${t.terminal?'<p class="note">到着放送は手動です。設定は当日限りで、0分で遅れを解除します。</p>':`<p id="ranges" class="note"></p>
   <h3>自動放送の開始時刻</h3>
   <p class="note">変更する時刻だけを入力してください。遅れ分数だけでは開始時刻は変わりません。</p>
   <div class="gateTimes">${kinds.map((k,i)=>`<div><label>${labels[k]}<input type="time" id="time-${k}" value="${esc(c.times[k])}"></label><div class="result" id="result-${k}"></div><small>${rules[i]}</small>${btn('clear',i?'連動に戻す':'所定に戻す','','link','data-kind="'+k+'"')}</div>`).join('')}</div>
-  <p class="note">変更は当日限りです。放送済みでも開始時刻を変更すると、連動する項目を含めて再予約します。現在の分より前の時刻には放送しません。</p>
+  <p class="note">変更は当日限りです。放送済みでも開始時刻を変更すると、連動する項目を含めて再予約します。現在の分より前の時刻には放送しません。</p>`}
   <p class="error" id="timeError"></p>
   <div class="end">${btn('close','キャンセル')}${btn('apply','反映する','check','primary','id="apply"')}</div>`);
   updateTimeForm();
   if(kind)$('time-'+kind).focus();
 }
 function updateTimeForm(){
-  const delay=$('delay').valueAsNumber,reason=$('reason').value;
-  const times=Object.fromEntries(kinds.map(k=>[k,$('time-'+k).value]));
-  const ds=availableDelays(cat,reason),extra=ds.filter(n=>n>(reason?30:60));
-  $('ranges').textContent='登録済み　1〜'+(reason?'30':'60')+'分'+extra.map(n=>'、'+n+'分').join('')+' ／ 0分で遅れを解除';
-  document.querySelectorAll('[data-do="minutes"]').forEach(b=>b.disabled=!!+b.dataset.id&&!ds.includes(+b.dataset.id));
+  const t=train(),fields=t.terminal?[]:kinds;
+  const delay=$('delay').valueAsNumber,reason=$('reason')?.value||'';
+  const times=Object.fromEntries(fields.map(k=>[k,$('time-'+k).value]));
   try{
-    const tm=gateTimes(train(),times);
-    for(const k of kinds){
+    if(!t.terminal){
+      const ds=availableDelays(cat,reason),extra=ds.filter(n=>n>(reason?30:60));
+      $('ranges').textContent='登録済み　1〜'+(reason?'30':'60')+'分'+extra.map(n=>'、'+n+'分').join('')+' ／ 0分で遅れを解除';
+      document.querySelectorAll('[data-do="minutes"]').forEach(b=>b.disabled=!!+b.dataset.id&&!ds.includes(+b.dataset.id));
+      if(delay!==0&&!ds.includes(delay))throw Error('この時分と理由の組み合わせは未登録です。登録済みの範囲で入力してください。');
+    }
+    const tm=gateTimes(t,times);
+    for(const k of fields){
       $('result-'+k).textContent=tm[k]+(!conf().auto[k]?' オフ':times[k]?' 指定':'');
       if(!$('time-'+k).validity.valid)throw Error('時刻を最後まで入力してください。');
     }
-    if(delay!==0&&!ds.includes(delay))throw Error('この時分と理由の組み合わせは未登録です。登録済みの範囲で入力してください。');
     const changed={...conf(),times,delay,reason:delay?reason:''};
-    buildPlan(cat,current,'start',{...config,[current]:changed},changed.lang);
+    const upcoming={...config,[current]:changed};
+    if(!t.terminal)buildPlan(cat,current,'start',upcoming,changed.lang);
+    buildPlan(cat,current,'arrival',upcoming,changed.lang);
     $('timeError').textContent='';$('apply').disabled=false;
     return changed;
   }catch(e){
     $('apply').disabled=true;$('timeError').textContent=e.message;
-    for(const k of kinds)$('result-'+k).textContent='—';
+    for(const k of fields)$('result-'+k).textContent='—';
   }
 }
 function schedule(){
@@ -603,7 +610,7 @@ function freeView(){
       </div>
       <details><summary>音声の生成とWEBへの反映</summary>
         <p>放送デスク AIR の「自由放送」で生成方法を選び、「音声を準備」を押します。登録後に「自由放送をWEBに反映」で公開すると、この一覧に表示されます。</p>
-        <p>高精度生成では、日本語・英語の生成音声をAIRで文字起こしし、原稿と合わない言語だけを再生成します。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
+        <p>AIRの高精度生成は、日本語と英語でそれぞれ全文を複数回読み上げ、原稿との一致、抑揚、間、語尾、音質を比べて選びます。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
         <p>「音声を追加」で読み込んだファイルはこの端末でのみ使えます。再読み込みで消えます。繰り返しの中止は「全停止」です。</p>
       </details>
     </div>
@@ -705,6 +712,10 @@ async function act(b){
     case 'apply':{
       const next=updateTimeForm();if(!next)return;
       config[current]=next;close();
+      if(train().terminal){
+        commit(`${train().time}着　${next.delay?next.delay+'分の遅れを反映しました。':'遅れを解除しました。'}`);
+        break;
+      }
       const x=gateTimes(train(),next.times);
       commit(`${service(train())}　改札開始 ${x.start} ／ 改札中 ${x.during} ／ まもなく ${x.soon}`);break;
     }
@@ -837,7 +848,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v=20261215-prosody-1',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
@@ -848,7 +859,7 @@ async function boot(){
   player=new Player(assets,output);
   let table;
   try{
-    const version='20261214-precision-1';
+    const version='20261215-prosody-1';
     const r=await fetch('./repeat.json?v='+version,{cache:'no-cache'});
     if(!r.ok)throw Error();
     const data=await r.json();
