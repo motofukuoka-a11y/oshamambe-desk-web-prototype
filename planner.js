@@ -31,10 +31,64 @@ export function connectionDirection(from, to, arriving = from.platform, departin
   return 'direct';
 }
 
+function platformDelayPlan(catalog, train, location, minutes, reason, lang, options = {}) {
+  if (!train.num) throw Error('ホームへ遅れ案内は特急列車のみです。');
+  if (!minutes) throw Error('遅れ時分を設定してください。');
+  if (!availableDelays(catalog, reason).includes(minutes))
+    throw Error('この遅れ理由と時分の音声は未登録です。');
+  if (![options.passed,options.eta].every(v => v === undefined || typeof v === 'boolean'))
+    throw Error('お隣駅の通過と到着見込みの設定を確認してください。');
+  // The scheduled departure is not an arrival estimate. Require an explicit
+  // time from the operator every time this optional sentence is enabled.
+  const estimate = options.time;
+  if (options.eta && (typeof estimate !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(estimate)))
+    throw Error('到着見込み時刻を時・分で入力してください。');
+  const [h,m] = train.time.split(':').map(Number);
+  const destination = {函館:'Hakodate', 札幌:'Sapporo'}[train.dest];
+  const departure = `${h%12 || 12}:${train.time.slice(3)} ${h < 12 ? 'AM' : 'PM'}`;
+  const english = catalog.notices[reason][minutes].en.map(id => indexFor(catalog).clips.get(id)?.text);
+  const tracks = [], paragraphs = [];
+  for (const language of lang.split('-')) {
+    const en = language === 'en', parts = catalog.platformDelay?.[language];
+    let text = '';
+    // Use the same records for the visible script, preview and actual playback.
+    function add(key, expected, gapMs = 90, separator = en ? ' ' : '') {
+      const clip = parts?.[key];
+      if (!clip?.id || !clip.text) throw Error('ホームへ遅れ案内の音声が未登録です。画面を再読み込みしてください。');
+      if (clip.text !== expected) throw Error('ホームへ遅れ案内の原稿と設定が一致しません。画面を再読み込みしてください。');
+      const clock = key.startsWith('hour-') || key.startsWith('minute-');
+      tracks.push({id:clip.id, en, gapMs:tracks.length ? gapMs : 0, guardMs:clock ? 20 : 70});
+      text += (text ? separator : '') + clip.text;
+    }
+    add('intro-' + location, en ? `May I have your attention, please, on Platform ${location}.`
+      : `${location}番乗り場で列車をお待ちのお客様にご案内いたします。`, 550);
+    add('train-' + train.id, en ? `The ${departure} Limited Express Hokuto No. ${train.num} is bound for ${destination}.`
+      : `${h}時${m}分発、${train.dest}行き特急北斗${train.num}号は、`);
+    if (!en && reason) add('reason-' + reason, reason + '、', 20);
+    add('delay-' + minutes, en ? english[0] : minutes + '分ほど遅れまして、', en ? 90 : 20);
+    if (en && reason) add('reason-' + reason, english[1]);
+    if (options.passed) add('travel-1', en ? 'The train has passed the previous station and is on its way here.'
+      : 'お隣駅を通過し、当駅へ向かっております。', en ? 90 : 20);
+    else add('travel-0', en ? 'The train is on its way to this station.' : '当駅へ向かっております。', en ? 90 : 20);
+    if (options.eta) {
+      const [hour, minute] = estimate.split(':').map(Number);
+      const period = hour < 12 ? 'AM' : 'PM';
+      add('eta', en ? 'If the delay stays the same, the train is expected to arrive here at around'
+        : 'このままの遅れで参りますと、当駅へは');
+      add('hour-' + hour, en ? String(hour%12 || 12) : hour + '時', 0);
+      add('minute-' + minute + (en ? '-' + period : ''),
+        en ? `:${estimate.slice(3)} ${period}.` : minute + '分前後の到着見込みです。', 0, '');
+    }
+    add('end', en ? 'Thank you for your patience while you wait for the train.' : '列車到着までしばらくお待ちください。');
+    paragraphs.push(text);
+  }
+  return {tracks, text:paragraphs.join('\n'), join:'platformDelay'};
+}
+
 export function buildPlan(catalog, trainId, kind, config = {}, lang) {
   const {trains, clips, room} = indexFor(catalog);
   const train = trains.get(trainId);
-  if (!train || !['start','during','soon','approach','arrival'].includes(kind)) {
+  if (!train || !['start','platformDelay','during','soon','approach','arrival'].includes(kind)) {
     throw Error('対象の列車と放送種別を確認してください。');
   }
   if (train.terminal && kind !== 'arrival') throw Error('長万部止まりは到着放送のみです。');
@@ -46,6 +100,8 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
   lang ??= local.lang ?? 'ja';
   if (!['ja', 'en', 'ja-en'].includes(lang)) throw Error('放送言語を確認してください。');
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 999) throw Error('遅れ時分を確認してください。');
+  if (kind === 'platformDelay')
+    return platformDelayPlan(catalog, train, location, minutes, reason, lang, local.platformDelay);
 
   const tracks = [];
   const paragraphs = [];

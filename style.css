@@ -198,6 +198,29 @@ summary{font-size:13px;color:var(--blue)}details[open] summary{margin-bottom:8px
 #dialogStop{margin-left:auto;margin-right:8px}
 @media(max-width:650px){.onair .upcoming{display:none}.onair .monitor{padding-block:7px}.onair .monitorBtns button{min-height:36px}}
 
+/* Manual express delay options do not share the automated time switches. */
+.action.platformDelay{grid-template-columns:1fr auto;row-gap:5px;background:color-mix(in srgb,var(--blue) 4%,var(--base))}
+.platformHeading,.platformOptions,.platformTime{display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap}
+.platformHeading strong{font-size:14px}
+.platformHeading .link{min-height:32px}
+.platformReason,.platformOptions{grid-column:1/-1}
+.platformOptions{column-gap:20px}
+.platformOptions label.check{min-height:34px;gap:7px;cursor:pointer}
+.platformOptions label:has(input:disabled){color:var(--muted);cursor:default}
+.platformOptions input:disabled{cursor:default}
+.platformTime{flex-basis:100%}
+.platformTime small{flex:1 1 190px}
+.platformTime input{font-size:16px;padding:5px 9px;min-height:38px}
+.platformTime input:invalid{border-color:var(--red)}
+@media(max-width:650px){
+  .action.platformDelay{grid-template-columns:minmax(0,1fr);gap:5px}
+  .platformHeading strong{font-size:15px}
+  .platformHeading .link{margin-left:auto}
+  .platformOptions{column-gap:12px;row-gap:0}
+  .platformOptions label.check{min-height:40px}
+  .platformDelay .buttonRow{grid-row:4}
+}
+
 /* Repeat controls are separate from the three timetable switches. */
 .action.repeatCard {
   grid-template-columns:minmax(130px,1fr) auto auto; grid-template-rows:auto auto;

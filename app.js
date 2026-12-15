@@ -1,7 +1,7 @@
-import {Player} from './player.js?v=20261214-2';
-import {makeRepeats} from './repeat-ui.js?v=20261215-reading-1';
-import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261214-2';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes} from './planner.js?v=20261215-reading-1';
+import {Player} from './player.js?v=20261215-homedelay-1';
+import {makeRepeats} from './repeat-ui.js?v=20261215-homedelay-1';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261215-homedelay-1';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes} from './planner.js?v=20261215-homedelay-1';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -25,7 +25,12 @@ const now=()=>Date.now()+offset;
 q.observed=minuteStart(now());
 const conf=()=>config[current];
 const train=()=>trains.get(current);
-const plan=(t,k,lang)=>buildPlan(cat,t.id,k,config,lang);
+function plan(t,k,lang){
+  const p=buildPlan(cat,t.id,k,config,lang);
+  if(k==='platformDelay'&&p.tracks.some(track=>!Object.hasOwn(assets,track.id)))
+    throw Error('ホームへ遅れ案内の音声が未登録です。画面を再読み込みしてください。');
+  return p;
+}
 function toast(message,error=false){
   $('toast').textContent=message;
   $('toast').className=error?'bad':'';
@@ -53,7 +58,9 @@ function showError(err){
 }
 function remember(){
   if(clockTest)return;
-  try{sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs}))}
+  // The pass confirmation and ETA must never survive a page reload.
+  try{sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs},
+    (key,value)=>key==='platformDelay'?undefined:value))}
   catch{warn('このブラウザでは一時保存できません。再読み込みで設定が初期化されます。')}
 }
 function restore(){
@@ -67,7 +74,7 @@ function restore(){
       if(t.terminal ? !Number.isInteger(c.delay)||c.delay<0||c.delay>999 :
         c.delay!==0&&!availableDelays(cat,c.reason).includes(c.delay))continue;
       if(!c.auto||!c.connections||!c.times)continue;
-      try{gateTimes(t,c.times);config[t.id]=c}catch{}
+      try{gateTimes(t,c.times);delete c.platformDelay;config[t.id]=c}catch{}
     }
     if(trains.has(old.current))current=old.current;
     if(old.prefs?.rate>=.7&&old.prefs.rate<=1.3&&old.prefs.volume>=0&&old.prefs.volume<=100)prefs=old.prefs;
@@ -79,6 +86,10 @@ function rebuild(){
 }
 function commit(msg){
   const before=events;rebuild();q.reschedule(before,events,now());saveQueue();
+  stopStaleAudio();
+  remember();render();if(msg)toast(msg);
+}
+function stopStaleAudio(){
   // Invalidate a pending selection including connections, even if the label
   // of the arriving train is unchanged.
   if(activeRequest && player.busy){
@@ -95,7 +106,6 @@ function commit(msg){
       else warn(stale?'設定変更により、変更前の音声を停止しました。放送内容をご確認ください。':'自動放送の設定が変わったため、変更前の予約を取り消しました。');
     }
   }
-  remember();render();if(msg)toast(msg);
 }
 function paintClock(){
   const iso=jst(now()),d=new Date(iso);
@@ -414,6 +424,39 @@ function roster(){
     <span class="platform ${c.platform!==t.platform?'changed':''}">${c.platform}</span></button>`
   }).join('')||'<p class="empty">該当する列車がありません。</p>';
 }
+function platformDelayCard(c){
+  const checked=c.platformDelay||{},disabled=c.delay?'':' disabled';
+  const attrs='data-kind="platformDelay"'+disabled;
+  return `<div class="action platformDelay">
+    <div class="platformHeading"><strong>${labels.platformDelay}</strong><small>随時</small>
+      ${btn('times',c.delay?c.delay+'分遅れ':'遅れを設定','','link')}</div>
+    <div class="buttonRow">${btn('script','原稿','text','plain',attrs)}${btn('preview','試聴','phones','',attrs)}${btn('play','放送','play','play',attrs)}</div>
+    ${c.delay&&c.reason?'<small class="platformReason">'+esc(c.reason)+'</small>':''}
+    <div class="platformOptions">
+      <label class="check"><input id="platformPassed" type="checkbox" autocomplete="off"${checked.passed?' checked':''}${disabled}>お隣駅を通過</label>
+      <label class="check"><input id="platformEta" type="checkbox" autocomplete="off"${checked.eta?' checked':''}${disabled}>到着見込みを案内</label>
+      <div class="platformTime" ${checked.eta?'':'hidden'}>
+        <input type="time" id="platformTime" aria-label="到着見込み時刻" value="${esc(checked.time)}" required autocomplete="off" ${checked.eta?'':'disabled'}>
+        <small>到着見込み時刻を入力してください。所定の発車時刻は変わりません。</small>
+      </div>
+    </div></div>`;
+}
+function updatePlatformOptions(){
+  const t=train(),c=conf();
+  if(!t.num||!c.delay)return;
+  const eta=$('platformEta').checked,time=$('platformTime');
+  if(!eta||!c.platformDelay?.eta)time.value='';
+  time.disabled=!eta;
+  c.platformDelay={passed:$('platformPassed').checked,eta,time:time.value};
+  time.parentElement.hidden=!eta;
+  if(activeRequest?.k==='platformDelay'&&activeRequest.t.id===current)stopStaleAudio();
+  checkPlatformOptions();
+}
+function checkPlatformOptions(){
+  if(!$('platformTime'))return;
+  const invalid=$('platformEta').checked&&(!$('platformTime').validity.valid||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test($('platformTime').value));
+  document.querySelectorAll('.platformDelay [data-kind]').forEach(b=>b.disabled=!conf().delay||invalid);
+}
 function desk(){
   const t=train(),c=conf(),times=gateTimes(t,c.times),pos=$('roster')?.scrollTop;
   const kindsHere=t.terminal?['arrival']:[...kinds,'approach','arrival'];
@@ -441,12 +484,12 @@ function desk(){
           return `<div class="action"><strong>${labels[k]}</strong><div class="when">
             ${timed?btn('times',times[k],'','clockBtn '+(c.times[k]?'mint':''),a)+
             `<label class="toggle"><input type="checkbox" data-auto="${k}" aria-label="${labels[k]}を自動放送" ${on?'checked':''}><i></i>自動</label>`:'<small>随時</small>'}
-          </div><div class="buttonRow">${btn('script','原稿','text','plain',a)}${btn('preview','試聴','phones','',a)}${btn('play','放送','play','play',a)}</div></div>${k==='during'?repeatUI.card(t):''}`
+          </div><div class="buttonRow">${btn('script','原稿','text','plain',a)}${btn('preview','試聴','phones','',a)}${btn('play','放送','play','play',a)}</div></div>${k==='start'&&t.num?platformDelayCard(c):''}${k==='during'?repeatUI.card(t):''}`
         }).join('')}
       </section>
       ${connections(t)}
     </div></div>`;
-  roster();
+  checkPlatformOptions();roster();
   if(pos!==undefined)$('roster').scrollTop=pos;
   else if($('roster').querySelector('.active'))$('roster').scrollTop=Math.max(0,$('roster').querySelector('.active').offsetTop-90);
 }
@@ -484,8 +527,13 @@ function updateTimeForm(){
   const times=Object.fromEntries(fields.map(k=>[k,$('time-'+k).value]));
   try{
     if(!t.terminal){
-      const ds=availableDelays(cat,reason),extra=ds.filter(n=>n>(reason?30:60));
-      $('ranges').textContent='登録済み　1〜'+(reason?'30':'60')+'分'+extra.map(n=>'、'+n+'分').join('')+' ／ 0分で遅れを解除';
+      const ds=availableDelays(cat,reason),ranges=[];
+      for(const n of ds){
+        const prev=ranges.at(-1);
+        if(prev&&prev.end+1===n)prev.end=n;
+        else ranges.push({start:n,end:n});
+      }
+      $('ranges').textContent='登録済み　'+ranges.map(({start,end})=>(start===end?start:start+'〜'+end)+'分').join('、')+' ／ 0分で遅れを解除';
       document.querySelectorAll('[data-do="minutes"]').forEach(b=>b.disabled=!!+b.dataset.id&&!ds.includes(+b.dataset.id));
       if(delay!==0&&!ds.includes(delay))throw Error('この時分と理由の組み合わせは未登録です。登録済みの範囲で入力してください。');
     }
@@ -495,6 +543,7 @@ function updateTimeForm(){
       if(!$('time-'+k).validity.valid)throw Error('時刻を最後まで入力してください。');
     }
     const changed={...conf(),times,delay,reason:delay?reason:''};
+    if(changed.delay!==conf().delay||changed.reason!==conf().reason)delete changed.platformDelay;
     const upcoming={...config,[current]:changed};
     if(!t.terminal)buildPlan(cat,current,'start',upcoming,changed.lang);
     buildPlan(cat,current,'arrival',upcoming,changed.lang);
@@ -508,7 +557,7 @@ function updateTimeForm(){
 function schedule(){
   const count=events.filter(e=>e.enabled).length;
   $('root').innerHTML=`<div class="panel schedule"><div class="title spread"><h2>${icon('time')}本日の放送予定</h2><span>${day}　自動 ${count} / ${events.length} 件</span></div>
-    <p class="note">列車を選ぶと放送卓に移動します。接近・到着は随時放送です。</p>
+    <p class="note">列車を選ぶと放送卓に移動します。ホームへ遅れ案内・接近・到着は随時放送です。</p>
     <div class="tableBox"><table><thead><tr><th>開始</th><th>放送種別</th><th>列車</th><th>乗り場</th><th>放送言語</th><th>自動</th><th>実行状況</th></tr></thead>
     <tbody>${events.map((e,i)=>`<tr class="${e.enabled?'':'dim'}"><td class="numeric">${e.time}</td><td>${labels[e.kind]}</td>
     <td>${btn('select',esc(e.train.label),'','link','data-id="'+e.train.id+'"')}</td><td>${config[e.train.id].platform}番</td>
@@ -542,6 +591,7 @@ function setClock(test){
   q=test?new SessionQueue():realQueue;
   if(test){
     q.observed=minuteStart(now());
+    for(const c of Object.values(config))delete c.platformDelay;
     if(day!==dayKey(now()))config=defaults(cat.trains);
     day=dayKey(now());rebuild();
   }else restore();
@@ -610,7 +660,7 @@ function freeView(){
       </div>
       <details><summary>音声の生成とWEBへの反映</summary>
         <p>放送デスク AIR の「自由放送」で生成方法を選び、「音声を準備」を押します。登録後に「自由放送をWEBに反映」で公開すると、この一覧に表示されます。</p>
-        <p>AIRの高精度生成は、日本語と英語でそれぞれ全文を複数回読み上げ、原稿との一致、抑揚、間、語尾、音質を比べて選びます。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
+        <p>AIRの高精度生成は、日本語と英語でそれぞれ全文を複数回読み上げ、原稿との一致、抑揚、間、語尾、音質を比べて選びます。乗車口の定型案内では5候補を作り、号車と記号、読み上げ速度のばらつきも確認します。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
         <p>「音声を追加」で読み込んだファイルはこの端末でのみ使えます。再読み込みで消えます。繰り返しの中止は「全停止」です。</p>
       </details>
     </div>
@@ -784,6 +834,7 @@ function listen(){
     if(d.pref){prefs[d.pref]=Number(x.value);applyPreferences();remember()}
     if(x.id==='search'){search=x.value;roster()}
     if(x.id==='delay'||x.id.startsWith('time-'))updateTimeForm();
+    if(x.id==='platformTime')updatePlatformOptions();
     if(x.id==='query'){materialSearch=x.value;materialLimit=35;showMaterials()}
     if(x.id==='mixTitle')mixTitle=x.value;
     if(d.cut!=null)mix[+d.cut][d.key]=x.valueAsNumber;
@@ -791,6 +842,7 @@ function listen(){
   document.addEventListener('change',e=>{
     const x=e.target,d=x.dataset;
     if(x.closest('.repeatCard')){repeatUI.change(x);return}
+    if(['platformPassed','platformEta','platformTime'].includes(x.id))updatePlatformOptions();
     if(d.auto){
       const tid=d.id||current;
       config[tid].auto[d.auto]=x.checked;
@@ -839,6 +891,9 @@ function listen(){
     if(!event.persisted||!suspended)return;
     suspended=false;needsTap=false;
     q=new SessionQueue();q.observed=minuteStart(now());openQueue();saveQueue();armUI();
+    if($('dialogBody').querySelector('[data-kind="platformDelay"]'))close();
+    for(const c of Object.values(config))delete c.platformDelay;
+    if(view==='desk')desk();
     warn('画面に戻りました。放送予定を確認して自動放送を開始してください。');
   });
   addEventListener('offline',()=>warn('ネットワークに接続できません。未読込の音声は再生できません。'));
@@ -848,7 +903,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v=20261215-board-1abacfe711',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v=20261215-homedelay-1',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
@@ -859,7 +914,7 @@ async function boot(){
   player=new Player(assets,output);
   let table;
   try{
-    const version='20261215-reading-1';
+    const version='20261215-homedelay-1';
     const r=await fetch('./repeat.json?v='+version,{cache:'no-cache'});
     if(!r.ok)throw Error();
     const data=await r.json();

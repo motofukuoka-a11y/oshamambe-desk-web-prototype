@@ -1,6 +1,6 @@
 // The timetable uses Japanese civil time on every device.
 export const kinds = ['start','during','soon'];
-export const labels = { start:'改札開始', during:'改札中', soon:'まもなく', approach:'接近', arrival:'到着' };
+export const labels = { start:'改札開始', platformDelay:'ホームへ遅れ案内', during:'改札中', soon:'まもなく', approach:'接近', arrival:'到着' };
 export const jst = stamp => new Date(stamp+32400000).toISOString();
 export const dayKey = stamp => jst(stamp).slice(0,10);
 export const hhmm = m => [Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':');

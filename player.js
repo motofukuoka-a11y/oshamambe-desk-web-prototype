@@ -144,7 +144,11 @@ function assemble(plan, decoded) {
   const gaps = pcm.map((_, i) => {
     const t = plan.tracks[i], gap = t.gapMs ?? 0;
     if (!Number.isFinite(gap) || gap < 0) throw Error('素材間の時間を確認してください。');
-    if (plan.join === 'arrival' || (plan.join === 'delay' && i >= 2 && pcm.length > 3)) {
+    if (plan.join === 'platformDelay') {
+      // Preserve every non-zero sample. Keep adjacent time fragments close
+      // while retaining the full guard at the end of the complete recording.
+      pcm[i] = digital(pcm[i], i > 0, i < pcm.length - 1, t.guardMs);
+    } else if (plan.join === 'arrival' || (plan.join === 'delay' && i >= 2 && pcm.length > 3)) {
       const head = i > 0 && (plan.smooth || !t.en) && !(plan.join === 'delay' && i === 2);
       pcm[i] = digital(pcm[i], head, i < pcm.length - 1, plan.smooth ? 85 : t.en ? 200 : 140);
     }
