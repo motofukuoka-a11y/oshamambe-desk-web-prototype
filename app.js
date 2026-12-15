@@ -1,7 +1,7 @@
-import {Player} from './player.js?v=20261215-homedelay-1';
-import {makeRepeats} from './repeat-ui.js?v=20261215-homedelay-1';
-import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261215-homedelay-1';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes} from './planner.js?v=20261215-homedelay-1';
+import {Player} from './player.js?v=20261215-audit-1';
+import {makeRepeats} from './repeat-ui.js?v=20261215-audit-1';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261215-audit-1';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes} from './planner.js?v=20261215-audit-1';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,7 +20,7 @@ const sessionKey='osh-web-desk.1.'+location.pathname.replace(/index\.html$/,'');
 let q=new SessionQueue();
 let cat,assets,player,trains,config,events=[],view='desk',current,day,offset=0,clockTest=false;
 let prefs={volume:90,rate:1,compress:false},filter='all',search='',toastID,outputLabel='',releaseLock,wakeLock;
-let repeatUI,lockRequest,activeRequest,outputState, nextRepeat=null, repeats=1,interval=5,epoch=0,triggering=false, warmed=new Map(),custom=[],mix=[],mixTitle='',category='',materialSearch='',materialLimit=35;
+let repeatUI,lockRequest,activeRequest,outputState, nextRepeat=null,freeRun=null, repeats=1,interval=5,epoch=0,triggering=false, warmed=new Map(),custom=[],mix=[],mixTitle='',category='',materialSearch='',materialLimit=35;
 const now=()=>Date.now()+offset;
 q.observed=minuteStart(now());
 const conf=()=>config[current];
@@ -56,36 +56,78 @@ function showError(err){
     box.textContent=msg;
   }else toast(msg,true);
 }
+// Pair the two same-day records so a missing or older platform/clock snapshot
+// cannot be paired with a newer automatic reservation on reload.
+let savedConfig=true,settingsRevision=0;
 function remember(){
   if(clockTest)return;
   // The pass confirmation and ETA must never survive a page reload.
-  try{sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs},
-    (key,value)=>key==='platformDelay'?undefined:value))}
-  catch{warn('このブラウザでは一時保存できません。再読み込みで設定が初期化されます。')}
+  try{
+    const revision=settingsRevision+1;
+    sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs,revision},
+      (key,value)=>key==='platformDelay'?undefined:value));
+    settingsRevision=revision;savedConfig=true;saveQueue();
+  }catch{
+    savedConfig=false;saveQueue();
+    warn('このブラウザでは一時保存できません。再読み込み後は当日設定を確認してください。');
+  }
 }
+// Restore each setting on its own. A partial record must never implicitly
+// disable a slot or discard the operator's explicit OFF on another slot.
 function restore(){
   day=dayKey(now());config=defaults(cat.trains);
-  let old;
-  try{old=JSON.parse(sessionStorage.getItem(sessionKey))}catch{}
+  let old,review=false;
+  try{old=JSON.parse(sessionStorage.getItem(sessionKey))}catch{review=true}
+  settingsRevision=old?.day===day&&Number.isSafeInteger(old.revision)?old.revision:0;
+  if(old && typeof old.day!=='string')review=true;
   if(old && old.day===day){
     for(const t of cat.trains){
-      const c=old.config?.[t.id];
-      if(!c||![1,2,3,4].includes(c.platform)||!Object.hasOwn(languages,c.lang))continue;
-      if(t.terminal ? !Number.isInteger(c.delay)||c.delay<0||c.delay>999 :
-        c.delay!==0&&!availableDelays(cat,c.reason).includes(c.delay))continue;
-      if(!c.auto||!c.connections||!c.times)continue;
-      try{gateTimes(t,c.times);delete c.platformDelay;config[t.id]=c}catch{}
+      const saved=old.config?.[t.id],c=config[t.id];
+      if(!saved){review=true;continue}
+      if([1,2,3,4].includes(saved.platform))c.platform=saved.platform;
+      else review=true;
+      if(typeof saved.lang==='string'&&Object.hasOwn(languages,saved.lang))c.lang=saved.lang;
+      else review=true;
+      for(const id of t.connections){
+        const on=saved.connections?.[id];
+        if(typeof on==='boolean')c.connections[id]=on;
+        else if(on!==undefined)review=true;
+      }
+      const {delay,reason=''}=saved;
+      if(t.terminal){
+        if(Number.isInteger(delay)&&delay>=0&&delay<=999)c.delay=delay;
+        else review=true;
+        continue;
+      }
+      if(delay!==0){
+        if(availableDelays(cat,reason).includes(delay)){c.delay=delay;c.reason=reason}
+        else review=true;
+      }
+      for(const k of kinds){
+        const on=saved.auto?.[k],time=saved.times?.[k];
+        if(typeof on==='boolean')c.auto[k]=on;
+        else review=true;
+        if(time===undefined||time==='')continue;
+        if(typeof time==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))c.times[k]=time;
+        else review=true;
+      }
+      try{gateTimes(t,c.times)}catch{c.times={};review=true}
     }
     if(trains.has(old.current))current=old.current;
-    if(old.prefs?.rate>=.7&&old.prefs.rate<=1.3&&old.prefs.volume>=0&&old.prefs.volume<=100)prefs=old.prefs;
+    const {volume,rate,compress}=old.prefs||{};
+    if(Number.isFinite(rate)&&rate>=.7&&rate<=1.3)prefs.rate=rate;
+    if(Number.isFinite(volume)&&volume>=0&&volume<=100)prefs.volume=volume;
+    if(typeof compress==='boolean')prefs.compress=compress;
   }
   rebuild();
+  if(review)warn('当日設定の一部を復元できません。乗り場・遅れ・時刻・個別の自動設定を確認してから、自動放送を開始してください。');
+  return !review;
 }
 function rebuild(){
   events=timetable(cat.trains,config,day);warmed=new Map();
 }
 function commit(msg){
-  const before=events;rebuild();q.reschedule(before,events,now());saveQueue();
+  const before=events;rebuild();q.reschedule(before,events,now());
   stopStaleAudio();
   remember();render();if(msg)toast(msg);
 }
@@ -115,7 +157,7 @@ function paintClock(){
 }
 function output(s){
   outputState=s.state;
-  const scheduled=activeRequest?.event;
+  const scheduled=activeRequest?.event||activeRequest?.manualSlot;
   if(scheduled&&s.state==='playing'&&q.status(scheduled)!=='playing'){
     q.mark(scheduled,'playing');saveQueue();
   }
@@ -134,18 +176,30 @@ const autoKey=sessionKey+'.auto2';
 let needsTap=false, suspended=false, starting=false, wakeWarning='', alertClosed='';
 function saveQueue(){
   if(clockTest || suspended)return;
-  try{sessionStorage.setItem(autoKey,JSON.stringify(q.snapshot(day)))}
-  catch{warn('自動放送の状態を一時保存できません。再読み込み時は設定を確認してください。')}
+  try{
+    const snapshot={...q.snapshot(day),revision:settingsRevision};
+    // Never resume against a stale platform or times if the settings write failed.
+    if(!savedConfig)snapshot.after=null;
+    sessionStorage.setItem(autoKey,JSON.stringify(snapshot));
+  }catch{
+    try{sessionStorage.removeItem(autoKey)}catch{}
+    warn('自動放送の状態を一時保存できません。再読み込み時は設定を確認してください。');
+  }
 }
 function openQueue(){
   let saved;
   try{saved=JSON.parse(sessionStorage.getItem(autoKey))}catch{}
-  q.restore(saved,day);
-  if(saved?.day===day&&Number.isFinite(saved.observed)&&saved.observed<=now()
+  const valid=q.restore(saved,day);
+  if(saved?.day===day&&Number.isSafeInteger(saved.observed)&&saved.observed>=0&&saved.observed<=now()
       &&dayKey(saved.observed)===day)q.observed=saved.observed;
   const navigation=performance.getEntriesByType('navigation')[0];
-  if(saved?.day===day && Number.isFinite(saved.after) && saved.after<=now()
-      && navigation?.type==='reload')return saved.after;
+  if(saved?.day===day && saved.after!=null && navigation?.type==='reload'){
+    // Older releases did not write a settings record until the first edit.
+    const sameSettings=saved.revision===undefined||saved.revision===settingsRevision;
+    if(valid&&sameSettings&&Number.isSafeInteger(saved.after)&&saved.after<=now()&&
+       saved.after>=Date.parse(day+'T00:00:00+09:00')-1)return saved.after;
+    warn('自動放送の記録を復元できません。放送済みの項目を確認してから自動放送を開始してください。');
+  }
   return null;
 }
 function eventLabel(e){return e.time+' '+e.train.id+' '+labels[e.kind]}
@@ -203,18 +257,25 @@ function paintUpcoming(){
   $('upcoming').title=!inactive&&e?e.train.label+' / '+labels[e.kind]:'放送予定を表示';
   paintIssues();
 }
+function paintNotice(){
+  const state=!q.armed?'自動放送 停止中':needsTap?'自動放送 一時停止中':
+    wakeWarning||'自動放送中・画面を開いたままにしてください';
+  $('notice').textContent=(clockTest?'確認用の時計で動作中 ／ ':'')+
+    (prefs.volume===0?'音量0%・音声は聞こえません ／ ':'')+state;
+  $('notice').classList.toggle('attention',!q.armed||needsTap||!!wakeWarning||prefs.volume===0);
+}
 function armUI(){
   $('arm').innerHTML=icon('power')+(starting?'開始を確認中':needsTap?'自動放送を解除':q.armed?'自動放送 ON':'自動放送を開始');
   $('arm').classList.toggle('live',q.armed&&!needsTap);
   $('arm').disabled=starting;
-  $('notice').textContent=(clockTest?'確認用の時計で動作中 ／ ':'')+(!q.armed?'自動放送 停止中':needsTap?'自動放送 一時停止中':wakeWarning||'自動放送中・画面を開いたままにしてください');
-  $('notice').classList.toggle('attention',!q.armed||needsTap||!!wakeWarning);
+  paintNotice();
   if(!player.busy)output({state:'idle'});
   paintUpcoming();
 }
 // Scheduled broadcasts and route repeats share the cross-tab lock.
 let lastRelease=Promise.resolve();
-function automaticActive(){return q.armed||repeatUI?.auto()}
+function automaticActive(){return q.armed||repeatUI?.auto()||!!nextRepeat||!!freeRun}
+function cancelFree(){nextRepeat=null;freeRun=null}
 async function acquireLock(){
   if(!navigator.locks||releaseLock)return;
   if(!lockRequest){
@@ -231,7 +292,8 @@ async function acquireLock(){
   return lockRequest;
 }
 function releaseIdle(){
-  if(automaticActive()&&!suspended)return;
+  // Keep the lock until an already speaking automatic sentence ends.
+  if(!suspended&&(starting||automaticActive()||triggering||activeRequest?.repeatJob&&player.busy))return;
   releaseLock?.();releaseLock=null;
   wakeLock?.release().catch(()=>{});wakeLock=null;
 }
@@ -257,11 +319,11 @@ function disarm(){
   releaseIdle();saveQueue();armUI();
 }
 function stop(){
-  epoch++;nextRepeat=null;repeatUI?.reset();disarm();player.stop();output({state:'idle'});paintUpcoming();
+  epoch++;cancelFree();repeatUI?.reset();disarm();player.stop();releaseIdle();output({state:'idle'});paintUpcoming();
 }
 async function activate(resumeAfter=null){
   if(starting||suspended)return;
-  if(q.armed){disarm();toast(repeatUI.auto()?'定時放送を停止しました。繰り返しは続きます。':'これからの自動放送を停止しました。');return}
+  if(q.armed){disarm();toast(automaticActive()?'定時放送を停止しました。繰り返しは続きます。':'これからの自動放送を停止しました。');return}
   const rev=epoch,requested=now(),restoring=resumeAfter!==null;
   starting=true;armUI();
   try{
@@ -272,7 +334,7 @@ async function activate(resumeAfter=null){
     if(rev!==epoch||suspended)return;
     if(restoring)q.after=resumeAfter;
     else q.arm(requested);
-    saveQueue();
+    remember();
     const ready=await soundReady;
     if(rev!==epoch||suspended)return;
     needsTap=!ready;
@@ -311,7 +373,10 @@ async function sound(p,title,auto=false,request=null){
   }catch(e){
     if(!scheduled&&e.name!=='AbortError')warn(title+'を再生できませんでした。'+e.message);
     throw e;
-  }finally{if(activeRequest===requestInfo)activeRequest=null}
+  }finally{
+    if(activeRequest===requestInfo)activeRequest=null;
+    if(request?.repeatJob)releaseIdle();
+  }
 }
 function prefetch(n){
   for(const e of events.filter(e=>q.eligible(e)&&e.at>n&&e.at-n<=300000).slice(0,6)){
@@ -338,7 +403,7 @@ async function dispatchScheduled(e){
     if(q!==owner||suspended)return;
     const began=owner.status(e)==='playing'||err.neverStarted===false;
     if(began){
-      owner.mark(e,err.name==='AbortError'?'cancelled':'interrupted');
+      owner.mark(e,err.name==='AbortError'&&rev!==epoch?'cancelled':'interrupted');
     }else if(err.name==='AbortError'){
       if(rev!==epoch||!q.armed)owner.mark(e,'cancelled');
       else if(now()-e.at>windowMs)owner.mark(e,'missed');
@@ -351,7 +416,7 @@ async function dispatchScheduled(e){
       owner.mark(e,'interrupted');warn(eventLabel(e)+'　'+err.message);
     }
   }finally{
-    triggering=false;
+    triggering=false;releaseIdle();
     if(owner===q&&!suspended){saveQueue();armUI()}
   }
 }
@@ -362,12 +427,13 @@ async function tick(){
   const n=now();
   if(day!==dayKey(n)){
     if(activeRequest?.repeat||activeRequest?.event&&outputState==='loading')player.stop();
-    repeatUI.reset(true);
+    cancelFree();
+    repeatUI.reset(true);repeats=1;interval=5;
     const enabled=q.armed;
     q=new SessionQueue();
     q.observed=minuteStart(n);
     if(enabled)q.arm(n);
-    close();day=dayKey(n);config=defaults(cat.trains);saveQueue();commit('日付が変わったので、当日の設定を初期化しました。');
+    close();day=dayKey(n);config=defaults(cat.trains);commit('日付が変わったので、当日の設定を初期化しました。');
   }
   paintUpcoming();
   repeatUI.paint();
@@ -385,8 +451,15 @@ async function tick(){
   if(e){
     await dispatchScheduled(e);
   }else if(nextRepeat&&nextRepeat.at<=n){
-    const r=nextRepeat;nextRepeat=null;
-    if(n-r.at>windowMs){warn('予定時刻を過ぎたため自由放送の繰り返しを停止しました。');return}
+    const r=nextRepeat;
+    if(n-r.at>windowMs){
+      cancelFree();releaseIdle();output({state:'idle'});
+      warn('予定時刻を過ぎたため自由放送の繰り返しを停止しました。');return;
+    }
+    // Free announcements can be several minutes long. As with route repeats,
+    // never start one that would occupy the next scheduled slot.
+    const first=events.find(e=>q.eligible(e));
+    if(first&&r.duration/player.rate*1000+1500>=first.at-n)return;
     await freePlay(r.item,r.left,r.interval,true);
   }else repeatUI.tick();
 }
@@ -586,21 +659,37 @@ function setClock(test){
     if(!Number.isFinite(target))throw Error('確認する日時を選択してください。');
   }
   stop();
-  if(!clockTest)realQueue=q;
-  clockTest=test;offset=test?target-Date.now():0;
-  q=test?new SessionQueue():realQueue;
-  if(test){
-    q.observed=minuteStart(now());
+  // Test edits must be isolated even when sessionStorage is unavailable.
+  if(!clockTest){
     for(const c of Object.values(config))delete c.platformDelay;
-    if(day!==dayKey(now()))config=defaults(cat.trains);
-    day=dayKey(now());rebuild();
-  }else restore();
+    liveState={day,config,current,prefs,q,repeats,interval,routeIntervals:repeatUI.intervals()};
+    if(test){config=structuredClone(config);prefs={...prefs}}
+  }
+  clockTest=test;offset=test?target-Date.now():0;
+  if(!test){
+    ({day,config,current,prefs,q,repeats,interval}=liveState);
+    repeatUI.reset(true,liveState.routeIntervals);
+  }
+  const changedDay=day!==dayKey(now());
+  if(changedDay){
+    config=defaults(cat.trains);repeatUI.reset(true);repeats=1;interval=5;
+  }
+  if(test||changedDay){
+    q=new SessionQueue();q.observed=minuteStart(now());
+    for(const c of Object.values(config))delete c.platformDelay;
+  }
+  day=dayKey(now());rebuild();
   close();paintClock();applyPreferences();armUI();render();
   toast('時計を変更しました。自動放送は停止中です。');
 }
-let realQueue=q;
+let liveState;
 function applyPreferences(){
-  player.setVolume(prefs.volume/100);player.setRate(prefs.rate);player.setCompression(prefs.compress);
+  // Reconnecting the compressor on every slider input briefly disconnects
+  // the active source. A gain or speed adjustment needs only its own control.
+  if(player.volume!==prefs.volume/100)player.setVolume(prefs.volume/100);
+  if(player.rate!==prefs.rate)player.setRate(prefs.rate);
+  if(player.compress!==prefs.compress)player.setCompression(prefs.compress);
+  paintNotice();
   document.querySelectorAll('[data-volume]').forEach(x=>x.textContent=prefs.volume+'%');
   document.querySelectorAll('[data-rate]').forEach(x=>x.textContent=prefs.rate.toFixed(2)+'倍');
   document.querySelectorAll('[data-pref]').forEach(x=>x.value=prefs[x.dataset.pref]);
@@ -676,16 +765,26 @@ function freeView(){
   filterFree(freeFilter);
 }
 async function freePlay(item,left,gap,auto=false){
-  if(!item||player.busy)throw Error('再生中の音声が終了してから操作してください。');
-  if(!auto)nextRepeat=null;
-  const rev=epoch;
+  if(!item||player.busy||freeRun)throw Error('再生中の音声が終了してから操作してください。');
+  nextRepeat=null;
+  const run=auto||left>1?{}:null;
+  freeRun=run;
   try{
+    if(run&&!auto){
+      await player.unlock();
+      if(freeRun!==run)return;
+      await acquireLock();
+      if(freeRun!==run)return;
+      keepAwake();
+    }
     await sound(itemPlan(item),'自由放送 ｜ '+item.title,auto);
-    if(rev===epoch&&left>1){
-      nextRepeat={item,left:left-1,interval:gap,at:now()+gap*60000};
+    if(run&&freeRun===run&&left>1){
+      const duration=item.duration||assets[item.id]?.duration||300;
+      nextRepeat={item,duration,left:left-1,interval:gap,at:now()+gap*60000};
       output({state:'idle'});toast('あと'+(left-1)+'回 ／ 次回 '+jst(nextRepeat.at).slice(11,19));
     }
   }catch(e){if(e.name!=='AbortError')showError(e)}
+  finally{if(freeRun===run)freeRun=null;releaseIdle()}
 }
 async function upload(files,editor=false){
   for(const f of files){
@@ -786,11 +885,21 @@ async function act(b){
     case 'preview':case 'play':{
       const p=plan(train(),kind),title=short(train())+' ／ '+labels[kind];
       if($('dialog').open)close();
-      if(a==='play'){
-        const pending=events.find(e=>e.train.id===current&&e.kind===kind&&q.status(e)==='retry');
-        if(pending&&!player.busy&&!triggering){q.mark(pending,'cancelled');saveQueue();paintUpcoming()}
+      // A manual broadcast covering a due slot consumes it only after audio
+      // actually starts. A failed download or a preview cannot drop its retry.
+      const owner=q,rev=epoch,n=now();
+      const manualSlot=a==='play'&&events.find(e=>e.train.id===current&&e.kind===kind&&
+        q.eligible(e)&&e.at<=n&&n-e.at<=windowMs);
+      try{
+        await sound(p,(a==='preview'?'試聴 ｜ ':'手動 ｜ ')+title,false,{t:train(),k:kind,manualSlot});
+        if(manualSlot)owner.mark(manualSlot,'done');
+      }catch(err){
+        if(manualSlot&&err.neverStarted===false)owner.mark(manualSlot,rev===epoch?'interrupted':'cancelled');
+        throw err;
+      }finally{
+        if(manualSlot&&owner===q&&!suspended){saveQueue();paintUpcoming()}
       }
-      return sound(p,(a==='preview'?'試聴 ｜ ':'手動 ｜ ')+title,false,{t:train(),k:kind});
+      break;
     }
     case 'import':$('audioFile').click();break;
     case 'removeTemp':
@@ -871,7 +980,11 @@ function listen(){
     else{view='time';render()}
   };
   $('close').onclick=close;
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').open)stop()});
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.repeat||e.isComposing||e.defaultPrevented||$('dialog').open)return;
+    if(e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+    stop();toast('再生・繰り返し・自動放送を停止しました。');
+  });
   document.addEventListener('visibilitychange',()=>{
     if(automaticActive()&&document.hidden)warn('画面が背面に移りました。自動放送中はこのタブを前面に表示してください。');
     if(!document.hidden&&!suspended){
@@ -884,17 +997,23 @@ function listen(){
   addEventListener('pagehide',()=>{
     // Preserve the operator's intent and the played keys on a reload, but
     // release hardware and the cross-tab lock. Never restart route repeats.
-    saveQueue();suspended=true;epoch++;nextRepeat=null;repeatUI.reset();
+    saveQueue();suspended=true;epoch++;cancelFree();repeatUI.reset();
     q.disarm();releaseIdle();player.stop();
   });
   addEventListener('pageshow',event=>{
     if(!event.persisted||!suspended)return;
     suspended=false;needsTap=false;
-    q=new SessionQueue();q.observed=minuteStart(now());openQueue();saveQueue();armUI();
-    if($('dialogBody').querySelector('[data-kind="platformDelay"]'))close();
+    // A later history entry may have changed the platform or disabled a slot.
+    // Restore its same-tab settings, but never restart broadcasts on "Back".
+    close();
+    let valid=true;
+    if(!clockTest){
+      valid=restore();applyPreferences();
+      q=new SessionQueue();q.observed=minuteStart(now());openQueue();saveQueue();
+    }
     for(const c of Object.values(config))delete c.platformDelay;
-    if(view==='desk')desk();
-    warn('画面に戻りました。放送予定を確認して自動放送を開始してください。');
+    render();armUI();
+    if(valid)warn('画面に戻りました。放送予定を確認して自動放送を開始してください。');
   });
   addEventListener('offline',()=>warn('ネットワークに接続できません。未読込の音声は再生できません。'));
 }
@@ -903,7 +1022,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v=20261215-homedelay-1',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v=20261215-audit-1',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
@@ -914,10 +1033,15 @@ async function boot(){
   player=new Player(assets,output);
   let table;
   try{
-    const version='20261215-homedelay-1';
-    const r=await fetch('./repeat.json?v='+version,{cache:'no-cache'});
-    if(!r.ok)throw Error();
-    const data=await r.json();
+    const version='20261215-audit-1';
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),8000);
+    let data;
+    try{
+      const r=await fetch('./repeat.json?v='+version,{cache:'no-cache',signal:controller.signal});
+      if(!r.ok)throw Error();
+      data=await r.json();
+    }finally{clearTimeout(timeout)}
     if(data.version!==version||!data.gate_lead||!data.gate_end||!data.notices)throw Error();
     table=data;
   }catch{warn('繰り返し音声の目録を取得できません。再読み込みしてください。')}
@@ -926,11 +1050,12 @@ async function boot(){
     available:()=>!player.busy&&!triggering,lock:acquireLock,releaseIdle,keepAwake,deadline:nextDeadline,
     abortPending:job=>{if(activeRequest?.repeatJob===job&&outputState==='loading')player.stop()},
     modal,close,esc,btn,langTag,showError,warn});
-  restore();applyPreferences();
+  const settingsValid=restore();applyPreferences();
   current??=events.find(e=>e.at>=now()&&e.enabled)?.train.id||cat.trains.find(t=>!t.terminal).id;
   const resumeAfter=openQueue();
   listen();render();armUI();
-  if(resumeAfter!==null)activate(resumeAfter).catch(showError);
+  if(!settingsValid)saveQueue();
+  if(settingsValid&&resumeAfter!==null)activate(resumeAfter).catch(showError);
   setInterval(pulse,500);
 }
 boot().catch(err=>{

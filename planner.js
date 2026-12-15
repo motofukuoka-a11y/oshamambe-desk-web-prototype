@@ -26,9 +26,13 @@ export function availableDelays(catalog, reason = '') {
 }
 
 export function connectionDirection(from, to, arriving = from.platform, departing = to.platform) {
-  if (Boolean(from.num) !== Boolean(to.num)) return 'bridge';
-  if (!from.num && ((arriving === 3 && departing === 4) || (arriving === 4 && departing === 3))) return 'opposite';
-  return 'direct';
+  // Tracks 1/2 share one island and 3/4 the other. A platform change can
+  // move either train, so type alone cannot determine a bridge crossing.
+  if (![arriving, departing].every(n => Number.isInteger(n) && n >= 1 && n <= 4))
+    throw Error('乗り場は1〜4番で選択してください。');
+  if (arriving === departing) return 'direct';
+  if ((arriving <= 2) !== (departing <= 2)) return 'bridge';
+  return !from.num && !to.num ? 'opposite' : 'direct';
 }
 
 function platformDelayPlan(catalog, train, location, minutes, reason, lang, options = {}) {

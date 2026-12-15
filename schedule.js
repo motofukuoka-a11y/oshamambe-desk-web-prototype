@@ -87,16 +87,21 @@ export class SessionQueue {
     return {day,after:this.armed?this.after:null,observed:this.observed,records:[...this.records]};
   }
   restore(saved,day){
-    if(saved?.day!==day || !Array.isArray(saved.records))return;
+    if(saved?.day!==day || !Array.isArray(saved.records))return false;
+    let complete=true;
     const valid=['playing','done','interrupted','cancelled','missed','past','retry'];
     for(const entry of saved.records){
-      if(!Array.isArray(entry))continue;
+      if(!Array.isArray(entry)){complete=false;continue}
       const [key,r]=entry;
-      if(typeof key!=='string' || !key.startsWith(day+'/') || !valid.includes(r?.state))continue;
-      if(r.state==='retry' && (!Number.isFinite(r.at)||!Number.isInteger(r.count)))continue;
+      if(typeof key!=='string'||!key.startsWith(day+'/')||!valid.includes(r?.state)||
+         this.records.has(key)||(r.state==='retry'&&(!Number.isSafeInteger(r.at)||
+         !Number.isSafeInteger(r.count)||r.count<1))){
+        complete=false;continue;
+      }
       // The old page disappeared after audio could be heard. Require review
       // rather than guessing that playback never started.
       this.records.set(key,r.state==='playing'?{state:'interrupted'}:r);
     }
+    return complete;
   }
 }

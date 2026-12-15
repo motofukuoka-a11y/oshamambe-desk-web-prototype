@@ -80,6 +80,7 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
     if(job.phase==='scheduled')return '定時放送を優先';
     if(job.phase==='loading')return '音声を準備中';
     const remaining=Math.ceil((job.due-performance.now())/1000);
+    if(job.failures)return remaining>0?'読込再試行まで '+remaining+' 秒':'読込再試行待ち';
     return remaining>0?'次回まで '+remaining+' 秒':'ほかの放送を待機中';
   }
   function card(from,target=null){
@@ -149,11 +150,12 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
     releaseIdle();
     paint();
   }
-  function reset(clearSettings=false){
+  const intervals=()=>new Map([...routes].map(([id,r])=>[id,r.seconds]));
+  function reset(clearSettings=false,prior=null){
     for(const r of routes.values()){
       r.enabled=false;
       r.job=null;
-      if(clearSettings)r.seconds=10;
+      if(clearSettings)r.seconds=prior?.get(r.key)??10;
     }
     releaseIdle();
     paint();
@@ -194,7 +196,20 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
       if(job.loaded===signature&&job.duration/player.rate*1000+1000>=deadline()){
         job.phase='scheduled';return;
       }
-      const duration=await player.preload(p);
+      let duration;
+      try{
+        duration=await player.preload(p);
+      }catch(error){
+        // No playback was requested. Only retry this preflight, never an
+        // interrupted sentence. An OFF, stop, day or clock change drops the job.
+        if(r.job!==job)return;
+        job.failures=(job.failures||0)+1;
+        if(job.failures>3)throw error;
+        job.phase='waiting';job.lastEnd=null;
+        job.due=performance.now()+2000*2**(job.failures-1);
+        return;
+      }
+      job.failures=0;
       job.loaded=signature;job.duration=duration;
       if(r.job!==job)return;
       if(!available()||JSON.stringify(plan(r))!==signature){
@@ -265,5 +280,5 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
       if(r.job===job){disable(r);throw error}
     }finally{releaseIdle()}
   }
-  return {card,plan,change,action,paint,tick,reset,auto};
+  return {card,plan,change,action,paint,tick,reset,auto,intervals};
 }
