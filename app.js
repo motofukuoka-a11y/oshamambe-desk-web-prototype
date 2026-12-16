@@ -1,8 +1,10 @@
-import {Player} from './player.js?v=20261216-six-1-r4';
-import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r4';
-import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r4';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freePlan} from './planner.js?v=20261216-six-1-r4';
-import {icon} from './icons.js';
+import {Player} from './player.js?v=20261216-six-1-r5';
+import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r5';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r5';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freePlan} from './planner.js?v=20261216-six-1-r5';
+import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r5';
+import {icon} from './icons.js?v=20261216-six-1-r5';
+const previousFreeIds={"541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(act,txt,ic='',cls='',attrs='')=>`<button type="button" data-do="${act}" class="${cls}" ${attrs}>${ic?icon(ic):''}${txt}</button>`;
@@ -20,15 +22,16 @@ let q=new SessionQueue();
 let cat,assets,player,trains,config,events=[],view='desk',current,day,offset=0,clockTest=false;
 let freeLanguages={};
 let prefs={volume:90,rate:1,compress:false},filter='all',search='',toastID,outputLabel='',releaseLock,wakeLock;
-let repeatUI,lockRequest,activeRequest,outputState, nextRepeat=null,freeRun=null, repeats=1,interval=5,epoch=0,triggering=false, warmed=new Map(),custom=[],mix=[],mixTitle='',category='',materialSearch='',materialLimit=35;
+let gateWaitUI,repeatUI,lockRequest,activeRequest,outputState, nextRepeat=null,freeRun=null, repeats=1,interval=5,epoch=0,triggering=false, warmed=new Map(),custom=[],mix=[],mixTitle='',category='',materialSearch='',materialLimit=35;
 const now=()=>Date.now()+offset;
 q.observed=minuteStart(now());
 const conf=()=>config[current];
 const train=()=>trains.get(current);
+const stageLabel=k=>k==='gateWait'?gateWaitTitle:labels[k];
 function plan(t,k,lang){
-  const p=buildPlan(cat,t.id,k,config,lang);
+  const p=k==='gateWait'?gateWaitPlan(cat,t,config[t.id]):buildPlan(cat,t.id,k,config,lang);
   if(p.tracks.some(track=>!Object.hasOwn(assets,track.id)))
-    throw Error(labels[k]+'の音声が未登録です。画面を再読み込みしてください。');
+    throw Error(stageLabel(k)+'の音声が未登録です。画面を再読み込みしてください。');
   return p;
 }
 function toast(message,error=false){
@@ -61,11 +64,11 @@ function showError(err){
 let savedConfig=true,settingsRevision=0;
 function remember(){
   if(clockTest)return;
-  // The pass confirmation and ETA must never survive a page reload.
+  // Never restore a previous suspension, pass confirmation or ETA on reload.
   try{
     const revision=settingsRevision+1;
     sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs,revision,freeLanguages},
-      (key,value)=>key==='platformDelay'?undefined:value));
+      (key,value)=>key==='platformDelay'||key==='gateWait'?undefined:value));
     settingsRevision=revision;savedConfig=true;saveQueue();
   }catch{
     savedConfig=false;saveQueue();
@@ -114,7 +117,7 @@ function restore(){
       try{gateTimes(t,c.times)}catch{c.times={};review=true}
     }
     for(const item of [...cat.free,...cat.manual]){
-      const lang=old.freeLanguages?.[item.id];
+      const lang=old.freeLanguages?.[item.id] ?? old.freeLanguages?.[previousFreeIds[item.id]];
       if(validLanguage(lang))freeLanguages[item.id]=lang;
       else if(lang!==undefined)review=true;
     }
@@ -137,9 +140,14 @@ function commit(msg){
   remember();render();if(msg)toast(msg);
 }
 function stopStaleAudio(){
+  const conflict=transferConflict(activeRequest?.free)||transferConflict(freeRun?.item)||transferConflict(nextRepeat?.item);
+  if(conflict){
+    if(transferConflict(activeRequest?.free)&&player.busy)player.stop();
+    cancelFree();releaseIdle();warn(conflict);
+  }
   // Invalidate a pending selection including connections, even if the label
   // of the arriving train is unchanged.
-  if(activeRequest && !activeRequest.free && player.busy){
+  if(activeRequest && !activeRequest.unbound && !activeRequest.free && player.busy){
     const {t,k,signature,event}=activeRequest;
     let stale;
     try{stale=JSON.stringify(activeRequest.repeat?repeatUI.plan(activeRequest.repeat):plan(t,k))!==signature}catch{stale=true}
@@ -166,15 +174,19 @@ function output(s){
   if(scheduled&&s.state==='playing'&&q.status(scheduled)!=='playing'){
     q.mark(scheduled,'playing');saveQueue();
   }
-  if(scheduled&&q.armed&&q.status(scheduled)==='playing'){
+  if(activeRequest && q.armed){
     const n=now(),prev=activeRequest.progress;
     // Ignore clock jumps and time spent asleep. Only real media progress
     // can keep another due reservation in the queue, even at 0.7x.
     if(prev&&s.elapsed>prev.elapsed){
       const played=(s.elapsed-prev.elapsed)*1000/.7;
+      const held=q.wait.size;
       q.hold(events,Math.max(prev.stamp,n-played),n);
+      if(q.wait.size && (held!==q.wait.size || !prev.saved || n-prev.saved>=3000)){
+        prev.saved=n;saveQueue();
+      }
     }
-    if(s.state==='playing')activeRequest.progress={stamp:n,elapsed:s.elapsed};
+    if(s.state==='playing')activeRequest.progress={stamp:n,elapsed:s.elapsed,saved:prev?.saved};
   }
   const busy=['loading','playing'].includes(s.state);
   document.body.classList.toggle('onair',busy);
@@ -247,12 +259,12 @@ function paintIssues(){
   if(visible && line.dataset.list!==identity){
     line.dataset.list=identity;
     const items=issues.map(e=>eventLabel(e)+'（'+resultLabel(e)+'）').join('、');
-    $('autoIssueText').textContent=items+(retrying?'　先行する定時放送の再生時間を除き、予定から2分以内に再試行します。':current?'　予定と同じ分のうちに「自動放送を開始」を押すと、その分の案内を放送します。':'　放送内容を確認し、必要な場合は手動で放送してください。');
+    $('autoIssueText').textContent=items+(retrying?'　ほかの放送や試聴の再生時間を除き、予定から2分以内に再試行します。':current?'　予定と同じ分のうちに「自動放送を開始」を押すと、その分の案内を放送します。':'　放送内容を確認し、必要な場合は手動で放送してください。');
     $('ackIssues').hidden=retrying;
   }
   const need=needsTap && q.armed;
   $('audioRecovery').hidden=!need;
-  if(need)$('audioHelp').textContent='音声の再開が必要です。先行する定時放送の再生時間を除き、予定から2分を超えた放送は自動で流れません。';
+  if(need)$('audioHelp').textContent='音声の再開が必要です。ほかの放送や試聴の再生時間を除き、予定から2分を超えた放送は自動で流れません。';
   if(view==='time')for(const cell of document.querySelectorAll('[data-run-state]')){
     const e=events[Number(cell.dataset.runState)];
     if(!e)continue;
@@ -310,14 +322,19 @@ function releaseIdle(){
   // Keep the lock until an already speaking automatic sentence ends.
   if(!suspended&&(starting||automaticActive()||triggering||activeRequest?.repeatJob&&player.busy))return;
   releaseLock?.();releaseLock=null;
+  releaseScreen();
+}
+function needsScreen(){return !suspended && (automaticActive()||player?.busy)}
+function releaseScreen(){
+  if(needsScreen())return;
   wakeLock?.release().catch(()=>{});wakeLock=null;
 }
 async function keepAwake(){
-  if(!automaticActive()||suspended||document.visibilityState!=='visible'||wakeLock)return;
+  if(!needsScreen()||document.visibilityState!=='visible'||wakeLock)return;
   let hint='';
   try{
     const wl=await navigator.wakeLock.request('screen');
-    if(!automaticActive()||suspended||wakeLock){wl.release();return}
+    if(!needsScreen()||document.visibilityState!=='visible'||wakeLock){wl.release();return}
     wakeLock=wl;
     wl.addEventListener('release',()=>{
       if(wakeLock!==wl)return;
@@ -378,19 +395,23 @@ async function resumeAudio(){
 async function sound(p,title,auto=false,request=null){
   if(player.busy||triggering&&!auto)throw Error('再生中の音声が終了するまでお待ちください。');
   outputLabel=title;
-  const requestInfo=request?{...request,signature:JSON.stringify(p)}:null;
+  const requestInfo={...request,signature:JSON.stringify(p),unbound:!request};
   activeRequest=requestInfo;
   const scheduled=request?.event;
   try{
-    await player.play(p,scheduled?()=>!suspended && q.eligible(scheduled)
+    const playback=player.play(p,scheduled?()=>!suspended && q.eligible(scheduled)
       && now()>=scheduled.at && now()<=q.deadline(scheduled)
       && events.some(e=>e.key===scheduled.key&&e.enabled):null);
+    if(!automaticActive())keepAwake();
+    await playback;
   }catch(e){
+    if(e.needsGesture&&q.armed&&!suspended){needsTap=true;armUI()}
     if(!scheduled&&e.name!=='AbortError')warn(title+'を再生できませんでした。'+e.message);
     throw e;
   }finally{
     if(activeRequest===requestInfo)activeRequest=null;
     if(request?.repeatJob)releaseIdle();
+    else releaseScreen();
   }
 }
 function prefetch(n){
@@ -419,6 +440,7 @@ async function dispatchScheduled(e){
     const began=owner.status(e)==='playing'||err.neverStarted===false;
     if(began){
       owner.mark(e,err.name==='AbortError'&&rev!==epoch?'cancelled':'interrupted');
+      if(err.name!=='AbortError')warn(eventLabel(e)+'　'+err.message);
     }else if(err.name==='AbortError'){
       if(rev!==epoch||!q.armed)owner.mark(e,'cancelled');
       else if(now()>owner.deadline(e))owner.mark(e,'missed');
@@ -483,7 +505,7 @@ function nextDeadline(){
   return Math.min(upcoming?.at??Infinity,nextRepeat?.at??Infinity)-now();
 }
 function render(){
-  $('tabs').innerHTML=Object.entries(views).map(([k,v])=>btn('view',v,k,selected(k,view),'data-id="'+k+'"')).join('');
+  $('tabs').innerHTML=Object.entries(views).map(([k,v])=>btn('view',v,k,selected(k,view),'data-id="'+k+'"'+(k===view?' aria-current="page"':''))).join('');
   if(view==='desk')desk();
   if(view==='time')schedule();
   if(view==='mic')freeView();
@@ -506,17 +528,19 @@ function roster(){
     (t.label+' '+t.id+' '+t.time.replace(':','')).toLowerCase().includes(s));
   $('roster').innerHTML=ts.map(t=>{
     const c=config[t.id];
-    return `<button class="train ${selected(t.id,current)}" data-do="select" data-id="${t.id}">
-    <span class="trainTime">${t.time}<small>${t.terminal?'着':'発'}</small></span>
-    <span class="destination"><strong>${route(t)}</strong><small>${badge(t)} ${t.num?'北斗'+t.num+'号':t.route_prefix||'普通列車'} ${c.delay?'<em>+'+c.delay+'分</em>':''}</small></span>
-    <span class="platform ${c.platform!==t.platform?'changed':''}">${c.platform}</span></button>`
+    const changed=c.platform!==t.platform,active=t.id===current;
+    const title=t.label+'　'+(changed?'変更後 ':'')+c.platform+'番乗り場'+(c.delay?'　'+c.delay+'分遅れ':'');
+    return `<button class="train ${selected(t.id,current)}" data-do="select" data-id="${t.id}" aria-pressed="${active}" aria-label="${esc(title)}">
+    <span class="trainTime">${t.time}<small>${t.terminal?'着':'発'}</small>${active?'<span class="trainSelected">'+icon('check')+'選択中</span>':''}</span>
+    <span class="destination"><strong>${t.terminal?esc(t.origin)+'発 <span>長万部止まり</span>':route(t)}</strong><small>${badge(t)} ${t.num?'北斗'+t.num+'号':t.route_prefix||'普通列車'} ${c.delay?'<em>+'+c.delay+'分</em>':''}</small></span>
+    <span class="trackNumber"><span class="platform ${changed?'changed':''}">${c.platform}</span>${changed?'<em>変更</em>':''}</span></button>`
   }).join('')||'<p class="empty">該当する列車がありません。</p>';
 }
 function platformDelayCard(c){
   const checked=c.platformDelay||{},disabled=c.delay?'':' disabled';
   const attrs='data-kind="platformDelay"'+disabled;
-  return `<div class="action platformDelay">
-    <div class="platformHeading"><strong>${labels.platformDelay}</strong><small>随時</small>
+  return `<div class="action platformDelay" data-stage="platformDelay" role="group" aria-label="${labels.platformDelay}">
+    <div class="platformHeading"><strong>${icon('clock')}${labels.platformDelay}</strong><small>随時</small>
       ${btn('times',c.delay?c.delay+'分遅れ':'遅れを設定','','link')}</div>
     <div class="buttonRow">${btn('script','原稿','text','plain',attrs)}${btn('preview','試聴','phones','',attrs)}${btn('play','放送','play','play',attrs)}</div>
     ${c.delay&&c.reason?'<small class="platformReason">'+esc(c.reason)+'</small>':''}
@@ -590,7 +614,7 @@ function desk(){
     <aside class="panel lineup">
       <div class="pad"><div class="spread"><h2>${icon('train')}列車一覧</h2><small>全 ${cat.trains.length} 列車</small></div>
       <div class="search">${icon('search')}<input id="search" type="search" value="${esc(search)}" placeholder="時刻・行き先・列車番号" aria-label="列車を検索"></div>
-      <div class="tabs">${[['all','すべて'],['express','特急'],['local','普通']].map(([i,n])=>btn('filter',n,'',selected(filter,i),'data-id="'+i+'"')).join('')}</div></div>
+      <div class="tabs">${[['all','すべて'],['express','特急'],['local','普通']].map(([i,n])=>btn('filter',n,'',selected(filter,i),'data-id="'+i+'" aria-pressed="'+(filter===i)+'"')).join('')}</div></div>
       <div class="rosterHead"><span>時刻</span><span>列車・行き先</span><span>番線</span></div>
       <div id="roster"></div></aside>
     <div class="right" id="detail">
@@ -605,10 +629,16 @@ function desk(){
         ${btn('times',t.terminal?(c.delay?c.delay+'分遅れ ／ 変更':'遅れ設定'):(c.delay?c.delay+'分遅れ ／ 時刻設定':'遅れ・時刻設定'),'clock',c.delay?'amber':'')}</div>
         ${languageChecks(c.lang)}
       </section>
-      <section class="panel announcements"><div class="spread title"><h2>放送メニュー</h2><small>${t.terminal?'手動放送':Object.values(c.times).some(Boolean)?'時刻指定あり':'所定時刻'} ・ <span id="spoken">${langTag(c.lang)}</span></small></div>
+      <section class="panel announcements"><div class="spread title">
+        <h2>${icon('desk')}放送メニュー</h2>
+        <small>${t.terminal?'手動放送':Object.values(c.times).some(Boolean)?'時刻指定あり':'所定時刻'} ・ <span id="spoken">${langTag(c.lang)}</span></small></div>
+        <div class="menuTrain"><b>${t.time}${t.terminal?'着':'発'}</b><span>${t.terminal?route(t):service(t)+'　'+route(t)}</span>
+          <b class="${c.platform===t.platform?'':'amber'}">${c.platform===t.platform?'':'変更 '}${c.platform}番</b></div>
+        ${gateWaitUI.card(t,c)}
         ${kindsHere.map(k=>{
           const timed=kinds.includes(k),on=c.auto[k],a=`data-kind="${k}"`;
-          return `<div class="action"><strong>${labels[k]}</strong><div class="when">
+          const symbol={start:'start',during:'during',soon:'clock',approach:'train',arrival:'pin'}[k];
+          return `<div class="action serviceRow" data-stage="${k}" role="group" aria-label="${esc(short(t))}の${labels[k]}"><strong>${icon(symbol)}${labels[k]}</strong><div class="when">
             ${timed?btn('times',times[k],'','clockBtn '+(c.times[k]?'mint':''),a)+
             `<label class="toggle"><input type="checkbox" data-auto="${k}" aria-label="${labels[k]}を自動放送" ${on?'checked':''}><i></i>自動</label>`:'<small>随時</small>'}
           </div><div class="buttonRow">${btn('script','原稿','text','plain',a)}${btn('preview','試聴','phones','',a)}${btn('play','放送','play','play',a)}</div></div>${k==='start'&&t.num?platformDelayCard(c):''}${k==='during'?repeatUI.card(t):''}`
@@ -670,7 +700,10 @@ function updateTimeForm(){
       if(!$('time-'+k).validity.valid)throw Error('時刻を最後まで入力してください。');
     }
     const changed={...conf(),times,delay,reason:delay?reason:''};
-    if(changed.delay!==conf().delay||changed.reason!==conf().reason)delete changed.platformDelay;
+    if(changed.delay!==conf().delay||changed.reason!==conf().reason){
+      delete changed.platformDelay;
+      delete changed.gateWait;
+    }
     const upcoming={...config,[current]:changed};
     if(!t.terminal)buildPlan(cat,current,'start',upcoming,changed.lang);
     buildPlan(cat,current,'arrival',upcoming,changed.lang);
@@ -684,7 +717,7 @@ function updateTimeForm(){
 function schedule(){
   const count=events.filter(e=>e.enabled).length;
   $('root').innerHTML=`<div class="panel schedule"><div class="title spread"><h2>${icon('time')}本日の放送予定</h2><span>${day}　自動 ${count} / ${events.length} 件</span></div>
-    <p class="note">列車を選ぶと放送卓に移動します。ホームへ遅れ案内・接近・到着は随時放送です。</p>
+    <p class="note">列車を選ぶと放送卓に移動します。改札お待ちください放送・ホームへ遅れ案内・接近・到着は随時放送です。</p>
     <div class="tableBox"><table><thead><tr><th>開始</th><th>放送種別</th><th>列車</th><th>乗り場</th><th>放送言語</th><th>自動</th><th>実行状況</th></tr></thead>
     <tbody>${events.map((e,i)=>`<tr class="${e.enabled?'':'dim'}"><td class="numeric">${e.time}</td><td>${labels[e.kind]}</td>
     <td>${btn('select',esc(e.train.label),'','link','data-id="'+e.train.id+'"')}</td><td>${config[e.train.id].platform}番</td>
@@ -715,7 +748,7 @@ function setClock(test){
   stop();
   // Test edits must be isolated even when sessionStorage is unavailable.
   if(!clockTest){
-    for(const c of Object.values(config))delete c.platformDelay;
+    for(const c of Object.values(config)){delete c.platformDelay;delete c.gateWait}
     liveState={day,config,current,prefs,q,repeats,interval,freeLanguages,routeIntervals:repeatUI.intervals()};
     if(test){config=structuredClone(config);prefs={...prefs};freeLanguages={...freeLanguages}}
   }
@@ -730,7 +763,7 @@ function setClock(test){
   }
   if(test||changedDay){
     q=new SessionQueue();q.observed=minuteStart(now());
-    for(const c of Object.values(config))delete c.platformDelay;
+    for(const c of Object.values(config)){delete c.platformDelay;delete c.gateWait}
   }
   day=dayKey(now());rebuild();
   close();paintClock();applyPreferences();armUI();render();
@@ -754,6 +787,25 @@ function freeAvailable(item,code){
 }
 function itemLanguage(item){
   return freeLanguages[item.id]??Object.keys(languages).find(code=>freeAvailable(item,code))??'ja';
+}
+// These two recordings explicitly name one platform in all six languages.
+// Bind only the reviewed audio, never a similarly titled upload.
+const recordedTransfers=new Map([
+  ['b5be51675189045a',{id:'2943D',time:'14:45',platform:4}],
+  ['6601ddd38f6efb9f',{id:'12D',time:'14:37',platform:1}]
+]);
+function transferConflict(item){
+  const rec=recordedTransfers.get(item?.id);
+  if(!rec)return '';
+  const selected=config[rec.id]?.platform;
+  if(selected===rec.platform&&trains.get(rec.id)?.time===rec.time)return '';
+  return '録音は'+rec.time+'発・'+rec.platform+'番です。放送卓の設定と異なるため放送できません。';
+}
+function transferNote(item){
+  const rec=recordedTransfers.get(item.id);
+  if(!rec)return '';
+  const message=transferConflict(item);
+  return message?'<em>'+esc(message)+'</em>':'<small>'+rec.time+'発　'+rec.platform+'番乗り場（固定音声）</small>';
 }
 function itemPlan(item){
   if(custom.includes(item))return item.plan||{text:item.text,tracks:[{id:item.id}]};
@@ -784,9 +836,39 @@ function paintFreeCard(card,item){
     if(pending){cancelFree();releaseIdle();warn('音声が未登録のため自由放送の繰り返しを停止しました。')}
   }
   duration.classList.toggle('error',error);
-  for(const b of card.querySelectorAll('[data-do="hearFree"],[data-do="playFree"]'))b.disabled=error;
+  for(const b of card.querySelectorAll('[data-do="hearFree"],[data-do="playFree"]'))b.disabled=error||(b.dataset.do==='playFree'&&!!transferConflict(item));
 }
-let freeFilter='all';
+let freeFilter='all', freeFolder='', freeQuery='';
+const folderOrder=['札幌行き乗車口案内','函館行き乗車口案内','貨物注意放送','乗り換え案内','遅れ案内','乗り場案内','その他','一時追加'];
+function folderOf(item){
+  if(custom.includes(item))return '一時追加';
+  if(typeof item.folder==='string'&&item.folder.trim())return item.folder.trim();
+  const title=item.title.normalize('NFKC').replace(/\s/g,'');
+  if(/乗車口|乗車ぐち|乗り口/.test(title)){
+    if(/札幌|さっぽろ/.test(title))return '札幌行き乗車口案内';
+    if(/函館|はこだて/.test(title))return '函館行き乗車口案内';
+  }
+  if(title.includes('貨物'))return '貨物注意放送';
+  if(/乗り?換え?|乗りかえ/.test(title))return '乗り換え案内';
+  if(/遅れ|遅延|運転見合|改札開始まで/.test(title))return '遅れ案内';
+  return /乗り?場|番線/.test(title)?'乗り場案内':'その他';
+}
+function folderButtons(list){
+  const counts=new Map();
+  for(const item of list){
+    const name=folderOf(item);
+    counts.set(name,(counts.get(name)||0)+1);
+  }
+  if(!counts.has(freeFolder))freeFolder='';
+  const names=[...new Set([...folderOrder,...counts.keys()])].filter(name=>counts.has(name));
+  return ['',...names].map(name=>btn('folder',
+    '<span>'+esc(name||'すべて').replace('乗車口案内','<wbr>乗車口案内')+'</span><b>'+(counts.get(name)||list.length)+'</b>',
+    name?'folder':'list','','data-id="'+esc(name)+'"')).join('');
+}
+const matchText=text=>text.normalize('NFKC').toLowerCase();
+function resetFreeFilter(){
+  freeFilter='all';freeFolder='';freeQuery='';
+}
 const matchesPrecision=new WeakSet();
 // Some older public recordings are byte-identical to a checked AIR take.
 // Only show the match for that exact audio, language and original script.
@@ -813,30 +895,70 @@ function freeSource(item){
 }
 function filterFree(mode){
   freeFilter=mode;
-  for(const tab of document.querySelectorAll('[data-do="freeFilter"]')){
-    const on=tab.dataset.id===mode;
-    tab.setAttribute('aria-pressed',String(on));tab.classList.toggle('active',on);
-  }
+  const list=items(),words=matchText(freeQuery).trim().split(/\s+/).filter(Boolean);
+  const counts={all:0,precision:0,normal:0};
+  // Keep the DOM in catalog order. Every language or playback control uses
+  // the original item index even when its neighbours are hidden.
   let visible=0;
   for(const card of document.querySelectorAll('.freeGrid [data-generation]')){
-    card.hidden=mode!=='all'&&mode!==card.dataset.generation;
+    const item=list[Number(card.dataset.item)],kind=card.dataset.generation,folder=card.dataset.folder;
+    let match=!freeFolder||freeFolder===folder;
+    if(match&&words.length){
+      const haystack=matchText([folder,item.title,item.text].join(' '));
+      match=words.every(word=>haystack.includes(word));
+    }
+    if(match){
+      counts.all++;
+      if(kind!=='other')counts[kind]++;
+    }
+    card.hidden=!match||(mode!=='all'&&mode!==kind);
     if(!card.hidden)visible++;
   }
+  for(const tab of document.querySelectorAll('[data-do="freeFilter"],[data-do="folder"]')){
+    const byMode=tab.dataset.do==='freeFilter',on=tab.dataset.id===(byMode?mode:freeFolder);
+    tab.setAttribute('aria-pressed',String(on));tab.classList.toggle('active',on);
+    if(byMode)tab.querySelector('span').textContent=counts[tab.dataset.id];
+  }
+  $('folderResult').textContent=(freeFolder||'全フォルダ')+'　'+visible+'件';
+  $('freeClear').hidden=!freeFolder&&!freeQuery&&mode==='all';
   $('freeEmpty').hidden=visible>0;
-  $('freeEmpty').textContent=visible?'':(mode==='precision'?'高精度生成':mode==='normal'?'通常生成':'自由放送')+'の公開音声がありません。AIR版で音声を準備・登録し、「自由放送をWEBに反映」で公開してください。';
+  $('freeEmpty').textContent=visible?'':list.length?'一致する案内がありません。フォルダ、検索語、生成方法を確認してください。':'公開音声がありません。AIR版で音声を準備・登録し、「自由放送をWEBに反映」で公開してください。';
 }
 function freeView(){
+  const list=items();
   $('root').innerHTML=`<div class="panel"><div class="spread title"><h2>${icon('mic')}自由放送</h2>
     ${btn('import','音声を追加','upload')}</div>
     <div class="freeControls"><div class="sliders">${sliders()}</div>
       <label>放送回数<select id="repeat">${[1,2,3,4,5,6,7,8,9,10].map(i=>opt(i,i+'回',repeats)).join('')}</select></label>
       <label>繰り返し間隔<select id="interval">${[1,2,3,5,10,15,20,30,60].map(i=>opt(i,i+'分',interval)).join('')}</select></label>
     </div>
+    <div class="freeBrowser">
+    <aside class="folders">
+      <h3>${icon('folder')}フォルダ</h3>
+      <div class="folderList" role="group" aria-label="案内のフォルダ">${folderButtons(list)}</div>
+    </aside>
+    <div class="freeResults">
     <div class="freeToolbar">
+      <div class="search">${icon('search')}<input id="freeQuery" type="search" value="${esc(freeQuery)}" aria-label="自由放送のタイトル・原稿を検索" placeholder="タイトル・原稿を検索"></div>
       <div class="tabs" role="group" aria-label="公開音声を生成方法で絞り込む">
         ${[['all','すべて'],['normal','通常生成'],['precision','高精度生成']].map(([key,name])=>
-          btn('freeFilter',name+' <span>'+items().filter(x=>key==='all'||freeMode(x)===key).length+'</span>','','','data-id="'+key+'"')).join('')}
+          btn('freeFilter',name+' <span></span>','','','data-id="'+key+'"')).join('')}
       </div>
+    </div>
+    <div class="resultBar"><strong role="status" id="folderResult"></strong>
+      ${btn('freeClear','絞り込み解除','x','link','id="freeClear" hidden')}</div>
+    <p class="note" id="freeEmpty" hidden></p>
+    <input type="file" accept="audio/*,.flac" id="audioFile" hidden multiple>
+    <div class="freeGrid">${list.map((item,i)=>{
+      const attrs=`data-id="${i}"`;
+      return `<article data-generation="${freeMode(item)}" data-item="${i}" data-folder="${esc(folderOf(item))}">
+      <div class="spread"><small><b>${freeSource(item)}</b></small><small data-length></small></div>
+      <h3>${esc(item.title)}</h3>${transferNote(item)}${/12\/11/.test(item.title)?'<em>日付指定の過去の案内です。放送前に内容を確認してください。</em>':''}
+      ${custom.includes(item)?'':languageChecks(itemLanguage(item),item,i)}
+      <details><summary>放送原稿</summary><p class="transcript"></p></details>
+      <div class="end">${custom.includes(item)?btn('removeTemp','削除','','plain',attrs):''}${btn('hearFree','試聴','phones','',attrs)}${btn('playFree','放送','play','play',attrs)}</div></article>`;
+    }).join('')}</div></div></div>
+    <div class="freeHelp">
       <details><summary>音声の生成とWEBへの反映</summary>
         <p>放送デスク AIR の「自由放送」で生成方法を選び、「音声を準備」を押します。登録後に「自由放送をWEBに反映」で公開すると、この一覧に表示されます。</p>
         <p>AIRの高精度生成は、日本語と英語でそれぞれ全文を複数回読み上げ、原稿との一致、抑揚、間、語尾、音質を比べて選びます。乗車口の定型案内では5候補を作り、号車と記号、読み上げ速度のばらつきも確認します。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
@@ -844,17 +966,7 @@ function freeView(){
       </details>
     </div>
     <p class="note">案内ごとに選んだ言語を表示順に放送します。生成方法は元の登録音声のものです。</p>
-    <p class="note" id="freeEmpty" role="status" hidden></p>
-    <input type="file" accept="audio/*,.flac" id="audioFile" hidden multiple>
-    <div class="freeGrid">${items().map((item,i)=>{
-      const attrs=`data-id="${i}"`;
-      return `<article data-generation="${freeMode(item)}"><div class="spread"><small><b>${freeSource(item)}</b></small><small data-length></small></div>
-      <h3>${esc(item.title)}</h3>${/12\/11/.test(item.title)?'<em>日付指定の過去の案内です。放送前に内容を確認してください。</em>':''}
-      ${custom.includes(item)?'':languageChecks(itemLanguage(item),item,i)}
-      <details><summary>放送原稿</summary><p class="transcript"></p></details>
-      <div class="end">${custom.includes(item)?btn('removeTemp','削除','','plain',attrs):''}${btn('hearFree','試聴','phones','',attrs)}${btn('playFree','放送','play','play',attrs)}</div></article>`;
-    }).join('')}</div></div>`;
-  const list=items();
+    </div>`;
   document.querySelectorAll('.freeGrid article').forEach((card,i)=>paintFreeCard(card,list[i]));
   filterFree(freeFilter);
 }
@@ -871,6 +983,8 @@ async function freePlay(item,left,gap,auto=false){
       if(freeRun!==run)return;
       keepAwake();
     }
+    const mismatch=transferConflict(item);
+    if(mismatch)throw Error(mismatch);
     const p=itemPlan(item);
     await sound(p,'自由放送 ｜ '+item.title,auto,{free:item});
     if(run&&freeRun===run&&left>1){
@@ -892,7 +1006,7 @@ async function upload(files,editor=false){
       custom.push(item);if(editor)addClip(item);
     }catch(e){player.removeFile(id);showError(e)}
   }
-  if(view==='mic'){freeFilter='all';freeView()}
+  if(view==='mic'){resetFreeFilter();freeFolder='一時追加';freeView()}
   if(view==='wave')materials();
 }
 function materials(){
@@ -947,9 +1061,18 @@ async function act(b){
   switch(a){
     case 'view':view=id;render();break;
     case 'freeFilter':filterFree(id);break;
+    case 'folder':{
+      freeFolder=id;filterFree(freeFilter);
+      const section=document.querySelector('.freeBrowser');
+      if(matchMedia('(max-width:940px)').matches||section.getBoundingClientRect().top<0)
+        section.scrollIntoView({block:'start'});
+      break;
+    }
+    case 'freeClear':resetFreeFilter();$('freeQuery').value='';filterFree('all');$('freeQuery').focus();break;
     case 'select':goTrain(id);break;
     case 'dismiss':warn('');break;
     case 'filter':filter=id;desk();$('roster').scrollTop=0;break;
+    case 'gateSettings':gateWaitUI.edit(train(),conf());break;
     case 'times':editTimes(kind);break;
     case 'minutes':$('delay').value=id;updateTimeForm();break;
     case 'clear':$('time-'+kind).value='';updateTimeForm();break;
@@ -972,12 +1095,12 @@ async function act(b){
     case 'platform':conf().platform=Number(id);commit(train().time+' '+service(train())+'　'+id+'番乗り場');break;
     case 'script':{
       const p=plan(train(),kind);
-      modal(labels[kind]+' ／ '+langTag(conf().lang),`<p class="dialogTrain">${esc(train().label)} ・ ${conf().platform}番</p><p class="transcript">${esc(p.text)}</p>
+      modal(stageLabel(kind)+' ／ '+langTag(conf().lang),`<p class="dialogTrain">${esc(train().label)} ・ ${conf().platform}番</p><p class="transcript">${esc(p.text)}</p>
         <div class="end">${btn('preview','試聴','phones','',`data-kind="${kind}"`)}${btn('close','閉じる','','primary')}</div>`);
       break;
     }
     case 'preview':case 'play':{
-      const p=plan(train(),kind),title=short(train())+' ／ '+labels[kind];
+      const p=plan(train(),kind),title=short(train())+' ／ '+stageLabel(kind);
       if($('dialog').open)close();
       // A manual broadcast covering a due slot consumes it only after audio
       // actually starts. A failed download or a preview cannot drop its retry.
@@ -1023,7 +1146,7 @@ async function act(b){
       const p=mixPlan(),title=mixTitle.trim()||'組み合わせ放送 '+(custom.length+1);
       const duration=await player.preload(p);
       custom.push({title,text:p.text,id:crypto.randomUUID(),lang:'file',duration,plan:p});
-      mix=[];mixTitle='';view='mic';freeFilter='all';render();toast('自由放送に追加しました。再読み込みで解除されます。');break;
+      mix=[];mixTitle='';view='mic';resetFreeFilter();freeFolder='一時追加';render();toast('自由放送に追加しました。再読み込みで解除されます。');break;
     }
   }
 }
@@ -1036,6 +1159,7 @@ function listen(){
     const x=e.target,d=x.dataset;
     if(d.pref){prefs[d.pref]=Number(x.value);applyPreferences();remember()}
     if(x.id==='search'){search=x.value;roster()}
+    if(x.id==='freeQuery'){freeQuery=x.value;filterFree(freeFilter)}
     if(x.id==='delay'||x.id.startsWith('time-'))updateTimeForm();
     if(x.id==='platformTime')updatePlatformOptions();
     if(x.id==='query'){materialSearch=x.value;materialLimit=35;showMaterials()}
@@ -1106,7 +1230,7 @@ function listen(){
       valid=restore();applyPreferences();
       q=new SessionQueue();q.observed=minuteStart(now());openQueue();saveQueue();
     }
-    for(const c of Object.values(config))delete c.platformDelay;
+    for(const c of Object.values(config)){delete c.platformDelay;delete c.gateWait}
     render();armUI();
     if(valid)warn('画面に戻りました。放送予定を確認して自動放送を開始してください。');
   });
@@ -1117,7 +1241,7 @@ async function extension(name){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r4',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r5',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return data.version===version?data:null;
@@ -1129,7 +1253,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r4',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r5',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
@@ -1146,6 +1270,10 @@ async function boot(){
   if(multi?.clips&&multi.free&&JSON.stringify(multi.reasons)===JSON.stringify(cat.reasons))cat.multi=multi;
   else warn('多言語音声の目録を確認できません。放送言語を確認し、再読み込みしてください。');
   const pulse=()=>tick().catch(showError);
+  gateWaitUI=makeGateWait({catalog:cat,assets,btn,opt,esc,icon,modal,close,apply(t,next){
+    config[t.id]=next;
+    commit('改札前の案内を設定しました。時刻と自動放送の設定は変わりません。');
+  }});
   repeatUI=makeRepeats({trains,table,assets,catalog:cat,getConfig:()=>config,player,sound,pulse,
     available:()=>!player.busy&&!triggering,lock:acquireLock,releaseIdle,keepAwake,deadline:nextDeadline,
     abortPending:job=>{if(activeRequest?.repeatJob===job&&outputState==='loading')player.stop()},

@@ -62,7 +62,7 @@ export class SessionQueue {
     return e.enabled && e.at>this.after && !this.legacyClaims?.has(e.key) && (!status || status==='retry');
   }
   // The two-minute retry window counts time the player was available.
-  // Pause it only for a scheduled announcement actually being heard.
+  // Pause it only while the shared playback channel is making progress.
   // Do not revive an already stale slot, or a slot that has been switched off.
   deadline(e){return e.at+windowMs+(this.wait.get(e.key)||0)}
   hold(rows,from,until){

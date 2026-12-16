@@ -1,0 +1,31 @@
+.action.gateWait {
+  grid-template-columns:minmax(0,1fr) auto;
+  row-gap:5px;
+  border-left:3px solid #e6ad64;
+  background:#29251f;
+}
+.gwTitle {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.gwTitle strong,.gwStatus b,.gwWarning {color:#ffd290}
+.gwTitle strong {font-size:15px}
+.gwTitle small,.gwStatus {color:#d6cdbc}
+.gwTitle .gwSettings {color:#ffdaa5;background:#3d3020;border-color:#956c3d;padding:7px 10px;min-height:40px}
+.gwTitle .gwSettings:hover {background:#543d23;border-color:#f5be72}
+.gwStatus,.gwWarning {grid-column:1/-1}
+#gwForm {display:grid;gap:12px}
+#gwForm .gwOptions {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#gwForm input,#gwForm select {font-size:16px;min-height:45px}
+#gwForm #gwRange {margin-top:-7px}
+#gwForm #gwError:empty {display:none}
+#gwForm .end {margin-top:4px}
+@media (max-width:650px) {
+  .action.gateWait {grid-template-columns:minmax(0,1fr);row-gap:9px}
+  .gwTitle .gwSettings {margin-left:auto}
+  .gateWait .buttonRow {order:1}
+}
+@media (max-width:430px) {
+  #gwForm .gwOptions {grid-template-columns:minmax(0,1fr)}
+  .gwTitle {gap:5px}
+  .gwTitle strong {font-size:14px}
+  .gwTitle .gwSettings .ico {display:none}
+  .gwTitle .gwSettings {padding-inline:7px}
+}

@@ -461,12 +461,51 @@ export class Player {
     job.state = 'playing';
     this._report(job);
     let last = performance.now();
+    // The OS may briefly suspend a context. Freeze the SAME element during
+    // the interruption, so that muted playback cannot run past spoken words.
+    // Never restart after Stop, pagehide, an explicit pause, or a long outage.
+    const context = this.context;
+    let interruptedAt = null, resuming = false;
+    const lost = reason => {
+      if (this.job !== job) return;
+      const e = Error('音声再生が中断されました。'+reason+'（'+Math.max(job.elapsed,media.currentTime||0).toFixed(1)+'秒付近）');
+      if(context.state!=='running'){this.unlocked=false;e.needsGesture=true}
+      this._finish(job, e);
+    };
+    const observe = () => {
+      if (this.job !== job || media.ended) return;
+      if (interruptedAt!==null && performance.now()-interruptedAt>2000)
+        return lost('端末の音声処理を復帰できません。');
+      if (context.state==='closed') return lost('端末の音声処理が終了しました。');
+      if (context.state!=='running'){
+        if(interruptedAt===null){
+          interruptedAt=performance.now();
+          if(!media.paused)media.pause();
+        }
+        return;
+      }
+      if(interruptedAt===null||resuming)return;
+      resuming=true;
+      media.play().then(()=>{
+        if(this.job!==job)return;
+        resuming=false;
+        if(context.state!=='running'){media.pause();return}
+        last=performance.now();interruptedAt=null;
+      },()=>lost('端末で音声を再開できません。'));
+    };
+    job.removeObserver=()=>context.removeEventListener?.('statechange',observe);
+    context.addEventListener?.('statechange',observe);
     job.timer = setInterval(() => {
       if (this.job !== job) return;
       if (media.ended) return this._finish(job);
+      observe();
+      if(this.job!==job||interruptedAt!==null)return;
       if (media.currentTime > job.elapsed) last = performance.now();
-      if (media.paused || this.context.state !== 'running' || performance.now() - last > 10000)
-        return this._finish(job, Error('音声再生が中断されました。端末の状態を確認してください。'));
+      const interruption = this.context.state !== 'running' ? '端末の音声処理が停止しました。'
+        : media.paused ? 'ブラウザで音声が一時停止されました。'
+        : performance.now() - last > 10000 ? '再生位置が10秒以上進みませんでした。' : '';
+      if (interruption)
+        return this._finish(job, Error('音声再生が中断されました。'+interruption+'（'+Math.max(job.elapsed,media.currentTime||0).toFixed(1)+'秒付近）'));
       job.elapsed = media.currentTime;
       this._report(job);
     }, 200);
@@ -475,6 +514,7 @@ export class Player {
   _finish(job, error) {
     if (this.job !== job) return;
     clearInterval(job.timer);
+    job.removeObserver?.();
     this.job = null;
     if (job.url) {
       const media = this.media;
