@@ -144,7 +144,7 @@ function assemble(plan, decoded) {
   const gaps = pcm.map((_, i) => {
     const t = plan.tracks[i], gap = t.gapMs ?? 0;
     if (!Number.isFinite(gap) || gap < 0) throw Error('素材間の時間を確認してください。');
-    if (plan.join === 'platformDelay') {
+    if (t.language || plan.join === 'platformDelay') {
       // Preserve every non-zero sample. Keep adjacent time fragments close
       // while retaining the full guard at the end of the complete recording.
       pcm[i] = digital(pcm[i], i > 0, i < pcm.length - 1, t.guardMs);
@@ -162,7 +162,7 @@ function assemble(plan, decoded) {
     cursor += gaps[i];
     result.set(pcm[i], cursor);
     cursor += pcm[i].length;
-    if (!plan.tracks[i].en) jaEnd = cursor;
+    if (!plan.tracks[i].en && !plan.tracks[i].language) jaEnd = cursor;
   }
   if (plan.compress) production(result, jaEnd);
   return result;
@@ -269,7 +269,7 @@ export class Player {
       if (!local && entry.duration && Math.abs(audio.duration - entry.duration) > .1) throw Error();
     } catch {
       throw Error(local ? 'この音声形式は読み込めません。別のファイルをお試しください。' :
-        '登録音声を復元できません。FLAC対応のブラウザで再試行してください。');
+        '登録音声を復元できません。FLAC・MP3対応のブラウザで再試行してください。');
     }
     const samples = audio.getChannelData(0).slice();
     for (let c = 1; c < audio.numberOfChannels; c++) {
@@ -282,9 +282,16 @@ export class Player {
     // Chromium maps positive 16-bit FLAC samples to x/32767, while other
     // decoders use x/32768 for both halves. Restore the source's integer grid
     // before the joins and WAV conversion. Imported files can have other depths.
-    if (!local && samples.some(x => x > 0 && !Number.isInteger(x * SCALE))) {
+    if (!local && entry.file.endsWith('.flac') && samples.some(x => x > 0 && !Number.isInteger(x * SCALE))) {
       for (let i = 0; i < samples.length; ++i) {
         if (samples[i] > 0) samples[i] = Math.round(samples[i] * (SCALE - 1)) / SCALE;
+      }
+    }
+    // MP3 decoding can leave sub-sample noise in digital padding. Count as
+    // zero only the samples that already round to silence in the 16-bit WAV.
+    if (!local && entry.file.endsWith('.mp3')) {
+      for (let i = 0; i < samples.length; ++i) {
+        if (Math.abs(samples[i]) < .5 / SCALE) samples[i] = 0;
       }
     }
     if (local) {

@@ -1,3 +1,5 @@
+import {validLanguage,addLanguages,delayKeys} from './planner.js?v=20261216-six-1';
+
 // A route belongs to a single originating train and, for a transfer, one
 // outbound train. Neither the selected tab nor the arrival checkboxes own it.
 export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,pulse,available,lock,releaseIdle,
@@ -34,7 +36,7 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
   function plan(r){
     if(!table||!catalog)throw Error('繰り返し音声の目録を取得できません。再読み込みしてください。');
     const c=getConfig(),to=r.to,n=c[to.id].platform,language=c[r.from.id].lang;
-    if(to.terminal||(r.target&&!r.from.connections.includes(to.id))||!['ja','en','ja-en'].includes(language))
+    if(to.terminal||(r.target&&!r.from.connections.includes(to.id))||!validLanguage(language))
       throw Error('繰り返し放送の対象列車と言語を確認してください。');
     if(![1,2,3,4].includes(n))throw Error('乗り場は1〜4番で選択してください。');
     const pair=table[r.target?'transfer':'gate']?.[to.id]?.[n];
@@ -54,7 +56,7 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
     if(!Number.isInteger(minutes)||minutes<0||minutes>999)throw Error('遅れ時分を確認してください。');
     const notice=minutes?delayNotice(minutes,c[to.id].reason??''):null;
     const tracks=[],paragraphs=[];
-    for(const lang of language.split('-')){
+    for(const lang of language.split('-').filter(code=>code==='ja'||code==='en')){
       const en=lang==='en',separator=en?' ':'';
       let parts=[pair[lang]];
       if(notice){
@@ -70,7 +72,12 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
       });
       paragraphs.push(parts.map(record=>record.text).join(separator));
     }
-    return {tracks,text:paragraphs.join('\n'),smooth:true,join:'arrival'};
+    const keys=['again',(r.target?'transfer.':'during.')+to.id,
+      ...delayKeys(catalog,minutes,c[to.id].reason??''),'go.'+n];
+    const result=addLanguages(catalog,{tracks,text:paragraphs.join('\n'),smooth:true,join:'arrival'},language,keys);
+    if(result.tracks.some(track=>!Object.hasOwn(assets,track.id)))
+      throw Error('繰り返し音声が未登録です。画面を再読み込みしてください。');
+    return result;
   }
 
   function status(r){
