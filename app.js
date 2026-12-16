@@ -1,7 +1,7 @@
-import {Player} from './player.js?v=20261216-six-1-r2';
-import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r2';
-import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r2';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freePlan} from './planner.js?v=20261216-six-1-r2';
+import {Player} from './player.js?v=20261216-six-1-r3';
+import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r3';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r3';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freePlan} from './planner.js?v=20261216-six-1-r3';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1117,7 +1117,7 @@ async function extension(name){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r2',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r3',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return data.version===version?data:null;
@@ -1129,7 +1129,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r2',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r3',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
