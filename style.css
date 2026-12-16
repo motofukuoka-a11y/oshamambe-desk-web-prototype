@@ -97,7 +97,19 @@ progress{height:5px;flex:1;min-width:10px;accent-color:var(--green)}
 .platforms .tabs button{font-size:17px;min-height:39px;min-width:46px}
 .platforms .tabs .active{background:var(--green);color:#08382e}
 .bottom{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
-.languages .active{color:var(--green)!important;background:#1d403e!important}
+.languages{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+.languages label{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:5px;
+ border-radius:8px;background:var(--shade);border:1px solid var(--lite);font-weight:550;cursor:pointer;touch-action:manipulation}
+.languages label:has(:checked){color:var(--green);background:#1d403e;border-color:#39776a}
+.languages label:has(:disabled){color:var(--muted);cursor:default;opacity:.65}
+.languages label:has([data-missing]:checked){color:var(--gold);border-color:var(--gold)}
+.languages label small{display:block}
+.freeGrid .languages{grid-template-columns:repeat(3,1fr);margin-bottom:15px}
+.spoken{white-space:normal;min-width:140px;max-width:260px;word-break:keep-all}
+#spoken,#dialogTitle{word-break:keep-all;overflow-wrap:anywhere}
+@media(max-width:1180px){.languages{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:651px) and (max-width:825px){.freeGrid .languages{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:450px){.languages,.freeGrid .languages{grid-template-columns:repeat(2,1fr)}}
 .title{padding:17px 24px;gap:12px;flex-wrap:wrap}
 .action{display:grid;grid-template-columns:minmax(80px,1fr) minmax(155px,1.2fr) auto;align-items:center;gap:16px;padding:14px 24px;border-top:1px solid var(--line)}
 .action strong{font-size:16px}
@@ -181,7 +193,7 @@ summary{font-size:13px;color:var(--blue)}details[open] summary{margin-bottom:8px
  .upcoming{border-top:1px solid var(--line);padding-top:6px}.channelText strong{font-size:14px}.channelText{flex:1}.meters{height:40px;width:48px}
  .lineup .pad{display:block}.lineup .spread{margin-bottom:9px}.lineup .search{margin-bottom:8px}
  #roster{height:185px}.destination{display:block}.train,.rosterHead{padding-inline:13px;grid-template-columns:65px 1fr 28px}
- .info,.pad,#dialogBody,.dialoghead{padding:14px}.bottom{gap:12px}.languages,.bottom>button{width:100%}.languages button{font-size:12px}
+ .info,.pad,#dialogBody,.dialoghead{padding:14px}.bottom{gap:12px}.languages,.bottom>button{width:100%}
  .title{padding:14px}.action{grid-template-columns:1fr auto;gap:9px;padding:11px 14px}.buttonRow{grid-column:1/-1;justify-content:stretch;gap:8px}
  .buttonRow button{flex:1}.buttonRow .plain .ico{display:inline}.buttonRow .play{flex:1.25}.buttonRow .plain{flex:.75}.action strong{font-size:16px}.clockBtn{padding:2px;min-height:29px}
  .transfer{grid-template-columns:1fr 75px;gap:5px;padding:10px 14px}.transfer select{grid-column:2;grid-row:1/3}.transfer small{padding-left:29px}
