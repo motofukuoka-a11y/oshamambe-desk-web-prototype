@@ -854,7 +854,7 @@ function paintFreeCard(card,item){
   for(const b of card.querySelectorAll('[data-do="hearFree"],[data-do="playFree"]'))b.disabled=error||(b.dataset.do==='playFree'&&!!transferConflict(item));
 }
 let freeFilter='all', freeFolder='', freeQuery='';
-const folderOrder=['札幌行き乗車口案内','函館行き乗車口案内','貨物注意放送','乗り換え案内','遅れ案内','乗り場案内','その他','一時追加'];
+const folderOrder=['札幌行き乗車口案内','函館行き乗車口案内','貨物注意放送','乗り換え案内','運休・代替乗車案内','遅れ案内','乗り場案内','その他','一時追加'];
 function folderOf(item){
   if(custom.includes(item))return '一時追加';
   if(typeof item.folder==='string'&&item.folder.trim())return item.folder.trim();
@@ -863,6 +863,7 @@ function folderOf(item){
     if(/札幌|さっぽろ/.test(title))return '札幌行き乗車口案内';
     if(/函館|はこだて/.test(title))return '函館行き乗車口案内';
   }
+  if(title.startsWith('運休・代替乗車案内|'))return '運休・代替乗車案内';
   if(title.includes('貨物'))return '貨物注意放送';
   if(/乗り?換え?|乗りかえ/.test(title))return '乗り換え案内';
   if(/遅れ|遅延|運転見合|改札開始まで/.test(title))return '遅れ案内';
@@ -1256,7 +1257,7 @@ async function extension(name){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r10',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r12',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return data.version===version?data:null;
@@ -1268,7 +1269,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r10',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r12',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
