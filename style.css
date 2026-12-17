@@ -436,3 +436,10 @@ html:has(#repeatRunning:not([hidden])) {scroll-padding-bottom:calc(26vh + 10px)}
  .buttonRow button{padding-inline:6px}
  .freeGrid .languages label{font-size:12px}
 }
+
+.serviceRow[data-stage="direction"]{--stage:#ffdc93;--wash:#342b20}
+.action.serviceRow[data-stage="direction"]{grid-template-columns:minmax(0,1fr) auto auto}
+.serviceRow[data-stage="direction"]>small{grid-column:1/-1;line-height:1.55}
+@media(max-width:650px){
+  .action.serviceRow[data-stage="direction"]{grid-template-columns:minmax(0,1fr) auto}
+}

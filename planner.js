@@ -66,6 +66,38 @@ export function freePlan(catalog, item, lang) {
   return plan;
 }
 
+// Use the reviewed free recordings only for the four opposing services.
+// Their spoken platforms are fixed. Never substitute the other direction.
+const hakodate = {platform:1, dest:'函館', voice:'cad01334b5bd9692',
+  clips:{ja:'09a58cb1568f2cd0', en:'2f59b51967dc07d0', zh:'8bc83288ace94d55', fr:'82f7ee62682ee280', ko:'9dcdf7703364cace', vi:'c57323a7660affcb'}};
+const sapporo = {platform:2, dest:'札幌', voice:'46c081fec86b9eb2',
+  clips:{ja:'7faf9b0c0a302c2e', en:'1cc849a4088604b5', zh:'82d77bfbc04b0a12', fr:'d6447b6c14eee543', ko:'d7080bf8f9f276ab', vi:'562a3c2a89cf3888'}};
+const directions = new Map([['3D',sapporo],['4D',hakodate],['8D',hakodate],['9D',sapporo]]);
+export function hasDirection(train) {
+  return !train.terminal && directions.has(train.id);
+}
+
+function directionPlan(catalog, train, location, lang) {
+  const fixed = directions.get(train.id);
+  if (!fixed || train.dest !== fixed.dest || train.id !== train.num+'D')
+    throw Error('列車と行き先が録音に一致しません。');
+  if (location !== fixed.platform)
+    throw Error('現在は'+location+'番乗り場です。録音は'+fixed.platform+'番乗り場のため使用できません。');
+  const item = catalog.free.find(row => row.id === fixed.voice);
+  const title = location+'番乗り場は'+train.dest+'行きです。';
+  if (item?.lang !== 'ja-en' || item.title.normalize('NFKC') !== title ||
+      !item.text.normalize('NFKC').startsWith(location+'番乗り場の列車は'+train.dest+'行きです。'))
+    throw Error('対応する自由放送の登録を確認してください。');
+  const plan = freePlan(catalog, item, lang);
+  // Each language has its own asset. A mismatched or partially updated
+  // language table must not announce the other platform.
+  for (const track of plan.tracks) {
+    const expected = track.language === 'ja-en' ? fixed.voice : fixed.clips[track.language];
+    if (track.id !== expected) throw Error('選択した言語の録音と乗り場を照合できません。');
+  }
+  return plan;
+}
+
 function indexFor(catalog) {
   if (!indices.has(catalog)) {
     indices.set(catalog, {
@@ -174,7 +206,7 @@ function platformDelayPlan(catalog, train, location, minutes, reason, lang, opti
 export function buildPlan(catalog, trainId, kind, config = {}, lang) {
   const {trains, clips, room} = indexFor(catalog);
   const train = trains.get(trainId);
-  if (!train || !['start','platformDelay','during','soon','approach','arrival'].includes(kind)) {
+  if (!train || !['start','platformDelay','during','soon','approach','arrival','direction'].includes(kind)) {
     throw Error('対象の列車と放送種別を確認してください。');
   }
   if (train.terminal && kind !== 'arrival') throw Error('長万部止まりは到着放送のみです。');
@@ -186,6 +218,7 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
   lang ??= local.lang ?? 'ja';
   if (!validLanguage(lang)) throw Error('放送言語を確認してください。');
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 999) throw Error('遅れ時分を確認してください。');
+  if (kind === 'direction') return directionPlan(catalog, train, location, lang);
   if (kind === 'platformDelay')
     return platformDelayPlan(catalog, train, location, minutes, reason, lang, local.platformDelay);
 

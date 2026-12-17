@@ -1,7 +1,7 @@
 import {Player} from './player.js?v=20261216-six-1-r5';
 import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r8';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r5';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freePlan} from './planner.js?v=20261216-six-1-r8';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r11';
 import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r8';
 import {icon} from './icons.js?v=20261216-six-1-r5';
 const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
@@ -27,7 +27,7 @@ const now=()=>Date.now()+offset;
 q.observed=minuteStart(now());
 const conf=()=>config[current];
 const train=()=>trains.get(current);
-const stageLabel=k=>k==='gateWait'?gateWaitTitle:labels[k];
+const stageLabel=k=>k==='gateWait'?gateWaitTitle:k==='direction'?'行き先案内':labels[k];
 function plan(t,k,lang){
   const p=k==='gateWait'?gateWaitPlan(cat,t,config[t.id]):buildPlan(cat,t.id,k,config,lang);
   if(p.tracks.some(track=>!Object.hasOwn(assets,track.id)))
@@ -603,9 +603,23 @@ function chooseLanguage(input){
     // preparation so a scheduled slot always fetches its new selection.
     warmed=new Map();stopStaleAudio();
     $('spoken').textContent=langTag(next);
+    const row=$('directionNotice');
+    if(row)row.outerHTML=directionCard(train(),conf());
   }
   if(input.hasAttribute('data-missing'))input.disabled=true;
   remember();
+}
+function directionCard(t,c){
+  if(!hasDirection(t))return '';
+  let reason='';
+  try{plan(t,'direction')}catch(err){reason=err.message}
+  const title=reason?'行き先案内':c.platform+'番乗り場は'+t.dest+'行きです。';
+  const attrs='data-kind="direction"'+(reason?' disabled':'');
+  return `<div id="directionNotice" class="action serviceRow" data-stage="direction" role="group" aria-label="${esc(short(t))}の行き先案内">
+    <strong>${icon('arrow')}${esc(title)}</strong><div class="when"><small>随時</small></div>
+    <div class="buttonRow">${btn('script','原稿','text','plain',attrs)}${btn('preview','試聴','phones','',attrs)}${btn('play','放送','play','play',attrs)}</div>
+    ${reason?'<small class="amber" role="status">'+esc(reason)+'</small>':''}
+  </div>`;
 }
 function desk(){
   const t=train(),c=conf(),times=gateTimes(t,c.times),pos=$('roster')?.scrollTop;
@@ -643,6 +657,7 @@ function desk(){
             `<label class="toggle"><input type="checkbox" data-auto="${k}" aria-label="${labels[k]}を自動放送" ${on?'checked':''}><i></i>自動</label>`:'<small>随時</small>'}
           </div><div class="buttonRow">${btn('script','原稿','text','plain',a)}${btn('preview','試聴','phones','',a)}${btn('play','放送','play','play',a)}</div></div>${k==='start'&&t.num?platformDelayCard(c):''}${k==='during'?repeatUI.card(t):''}`
         }).join('')}
+        ${directionCard(t,c)}
       </section>
       ${connections(t)}
     </div></div>`;
