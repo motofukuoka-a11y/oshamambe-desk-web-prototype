@@ -77,6 +77,18 @@ function indexFor(catalog) {
   return indices.get(catalog);
 }
 
+// Several arrivals share the same outbound train and text. Resolve a
+// replacement only for the arriving train, without changing the shared clip.
+export function connectionVoice(catalog, trainId, id, text) {
+  const overrides = catalog.connection_voice_overrides?.[trainId];
+  if (!overrides || !Object.hasOwn(overrides, id)) return id;
+  const selected = overrides[id];
+  const clip = indexFor(catalog).clips.get(selected);
+  if (!text || clip?.lang !== 'ja' || clip.text !== text)
+    throw Error('この到着列車の乗換案内に一致する登録音声がありません。');
+  return selected;
+}
+
 function platform(train, config) {
   const n = config[train.id]?.platform ?? train.platform;
   if (!Number.isInteger(n) || n < 1 || n > 4) throw Error('乗り場は1〜4番で選択してください。');
@@ -244,6 +256,9 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
       plan.contextEdges = catalog.service[trainId][location].stem.contextEdges;
     }
     codes.forEach((id, i) => {
+      // A full arrival takes precedence over individual transfer sentences.
+      if (!en && transfers.length && (full || i >= codes.length - transfers.length))
+        id = connectionVoice(catalog, trainId, id, clips.get(id).text);
       // Delay gain correction is confined to the Japanese three-clip join.
       // Consecutive languages always start a separate paragraph.
       let gapMs = 0;

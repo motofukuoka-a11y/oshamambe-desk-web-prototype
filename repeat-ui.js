@@ -1,4 +1,4 @@
-import {validLanguage,addLanguages,delayKeys} from './planner.js?v=20261216-six-1-r5';
+import {validLanguage,addLanguages,delayKeys,connectionVoice} from './planner.js?v=20261216-six-1-r8';
 
 // A route belongs to a single originating train and, for a transfer, one
 // outbound train. Neither the selected tab nor the arrival checkboxes own it.
@@ -66,9 +66,10 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
         parts=[lead,...notice[lang],end];
       }
       parts.forEach((record,i)=>{
-        if(!record?.text||!Object.hasOwn(assets,record.id)||!assets[record.id])
+        const id=r.target&&!en?connectionVoice(catalog,r.from.id,record?.id,record?.text):record?.id;
+        if(!record?.text||!Object.hasOwn(assets,id)||!assets[id])
           throw Error('この列車・乗り場の繰り返し音声を読み込めません。画面を再読み込みしてください。');
-        tracks.push({id:record.id,gapMs:i?90:tracks.length?550:0,en});
+        tracks.push({id,gapMs:i?90:tracks.length?550:0,en});
       });
       paragraphs.push(parts.map(record=>record.text).join(separator));
     }
