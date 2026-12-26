@@ -3,6 +3,14 @@
 const indices = new WeakMap();
 export const arrivalApologyMinutes = 10;
 export const languages = Object.freeze({ja:'日本語',en:'英語',zh:'中国語',fr:'フランス語',ko:'韓国語',vi:'ベトナム語'});
+// The free library may contain an Indonesian recording. Timetable and
+// transfer plans still require one of the six registered service voices.
+export const freeVoiceLabels = Object.freeze({...languages,id:'インドネシア語'});
+export function validFreeLanguage(value) {
+  if (typeof value !== 'string' || !value) return false;
+  const selected = value.split('-');
+  return Object.keys(freeVoiceLabels).filter(code=>selected.includes(code)).join('-') === value;
+}
 const order = Object.keys(languages);
 export function validLanguage(value) {
   if (typeof value !== 'string' || !value) return false;
@@ -15,7 +23,7 @@ export function validLanguage(value) {
 function append(plan, code, records, clock = false) {
   if (!Array.isArray(records) || !records.length ||
       records.some(r => !r?.id || typeof r.text !== 'string' || !r.text.trim()))
-    throw Error(languages[code]+'の音声が未登録です。放送言語を確認してください。');
+    throw Error(freeVoiceLabels[code]+'の音声が未登録です。放送言語を確認してください。');
   const separator = code === 'zh' || code === 'ja' ? '' : ' ';
   records.forEach(({id,text}, i) => {
     const first = plan.tracks.at(-1)?.language !== code;
@@ -46,7 +54,7 @@ export function delayKeys(catalog, minutes, reason) {
 }
 
 export function freePlan(catalog, item, lang) {
-  if (!validLanguage(lang)) throw Error('放送言語を確認してください。');
+  if (!validFreeLanguage(lang)) throw Error('放送言語を確認してください。');
   const records = catalog.multi?.free?.[item.id];
   const plan = {tracks:[], text:''};
   // Retain the original combined Japanese/English recording, including

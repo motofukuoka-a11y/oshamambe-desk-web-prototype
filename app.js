@@ -1,7 +1,7 @@
 import {Player} from './player.js?v=20261216-six-1-r13';
 import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r13';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r5';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r13';
+import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r14';
 import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r13';
 import {icon} from './icons.js?v=20261216-six-1-r5';
 const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
@@ -10,7 +10,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const btn=(act,txt,ic='',cls='',attrs='')=>`<button type="button" data-do="${act}" class="${cls}" ${attrs}>${ic?icon(ic):''}${txt}</button>`;
 const opt=(v,s,k)=>`<option value="${esc(v)}" ${v===k?'selected':''}>${esc(s)}</option>`;
 const views={desk:'放送卓',time:'放送予定',mic:'自由放送',wave:'音声素材'};
-const langTag=k=>validLanguage(k)?k.split('-').map(code=>languages[code]).join(' → '):'音声';
+const langTag=k=>validFreeLanguage(k)?k.split('-').map(code=>freeVoiceLabels[code]).join(' → '):'音声';
 const mmss=s=>String(Math.floor((s||0)/60))+':'+String(Math.floor((s||0)%60)).padStart(2,'0');
 const route=t=>t.terminal?t.origin+'発 長万部止まり':t.dest+'行き';
 const service=t=>t.num?'特急北斗'+t.num+'号':'普通列車';
@@ -118,7 +118,7 @@ function restore(){
     }
     for(const item of [...cat.free,...cat.manual]){
       const lang=old.freeLanguages?.[item.id] ?? old.freeLanguages?.[previousFreeIds[item.id]];
-      if(validLanguage(lang))freeLanguages[item.id]=lang;
+      if(validFreeLanguage(lang))freeLanguages[item.id]=lang;
       else if(lang!==undefined)review=true;
     }
     if(trains.has(old.current))current=old.current;
@@ -578,7 +578,7 @@ function languageChecks(lang,item=null,index=null){
   const name=(item?.title||train().label)+'の放送言語';
   const active=lang.split('-');
   return `<div class="languages" role="group" aria-label="${esc(name)}"${item?' data-free="'+index+'"':''}>
-    ${Object.entries(languages).map(([code,label])=>{
+    ${Object.entries(item&&freeAvailable(item,'id')?freeVoiceLabels:languages).map(([code,label])=>{
       const on=active.includes(code);
       const available=item?freeAvailable(item,code):['ja','en'].includes(code)||cat.multi?.clips?.[code];
       return `<label><input type="checkbox" data-language="${code}" autocomplete="off"${on?' checked':''}${available?'':' data-missing'+(on?'':' disabled')}>${available?label:'<span>'+label+'<small>未登録</small></span>'}</label>`;
@@ -588,7 +588,7 @@ function chooseLanguage(input){
   const group=input.closest('.languages');
   const index=group.dataset.free;
   const next=[...group.querySelectorAll('input:checked')].map(x=>x.dataset.language).join('-');
-  if(!validLanguage(next)){
+  if(!(index===undefined?validLanguage:validFreeLanguage)(next)){
     input.checked=!input.checked;
     toast('放送言語を1つ以上選んでください。別の言語に切り替える場合は先に追加してください。',true);
     return;
@@ -806,7 +806,7 @@ function freeAvailable(item,code){
   return cat.multi?.free?.[item.id]?.[code]?.length || item.lang===code;
 }
 function itemLanguage(item){
-  return freeLanguages[item.id]??Object.keys(languages).find(code=>freeAvailable(item,code))??'ja';
+  return freeLanguages[item.id]??Object.keys(freeVoiceLabels).find(code=>freeAvailable(item,code))??'ja';
 }
 // These two recordings explicitly name one platform in all six languages.
 // Bind only the reviewed audio, never a similarly titled upload.
@@ -1026,7 +1026,7 @@ function freeView(){
     <div class="freeHelp">
       <details><summary>音声の生成とWEBへの反映</summary>
         <p>放送デスク AIR の「自由放送」で生成方法を選び、「音声を準備」を押します。登録後に「自由放送をWEBに反映」で公開すると、この一覧に表示されます。</p>
-        <p>AIRの高精度生成は、日本語と英語でそれぞれ全文を複数回読み上げ、原稿との一致、抑揚、間、語尾、音質を比べて選びます。乗車口の定型案内では5候補を作り、号車と記号、読み上げ速度のばらつきも確認します。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
+        <p>AIRの高精度生成は、選んだ言語ごとに全文を複数回読み上げ、原稿との一致、抑揚、間、語尾、音質を比べて選びます。乗車口の定型案内では5候補を作り、号車と記号、読み上げ速度のばらつきも確認します。「高精度版と一致」は、高精度生成で確認した原稿・音声と同じ既存の登録です。</p>
         <p>「音声を追加」で読み込んだファイルはこの端末でのみ使えます。再読み込みで消えます。繰り返しの中止は「全停止」です。</p>
       </details>
     </div>
