@@ -165,8 +165,12 @@ function stopStaleAudio(){
 function paintClock(){
   const iso=jst(now()),d=new Date(iso);
   $('date').textContent=(clockTest?'確認用 ':'')+String(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日（'+'日月火水木金土'[d.getUTCDay()]+'）JST';
-  $('time').textContent=iso.slice(11,19);
-  $('time').classList.toggle('amber',clockTest);
+  const value=iso.slice(11,19);
+  for(const clock of [$('time'),$('deskTime')]){
+    if(!clock)continue;
+    if(clock.textContent!==value)clock.textContent=value;
+    clock.classList.toggle('amber',clockTest);
+  }
 }
 function output(s){
   outputState=s.state;
@@ -272,9 +276,28 @@ function paintIssues(){
     if(cell.textContent!==text)cell.textContent=text;
   }
 }
+function paintDeskSummary(e,count){
+  const badge=$('deskAuto');
+  if(!badge)return;
+  const live=q.armed&&!needsTap&&!starting;
+  const state=starting?'開始を確認中':needsTap&&q.armed?'音声の再開待ち':live?'自動放送中':'自動放送停止中';
+  if(badge.textContent!==state)badge.textContent=state;
+  badge.classList.toggle('running',live);
+  const next=$('deskNext');
+  const html=e?'<span class="slotTime">'+e.time+'</span><span>'+labels[e.kind]+'</span>'+
+    (count>1?'<small>同時刻 '+count+'件</small>':'')+
+    '<span class="slotTrain">'+esc(service(e.train))+'　'+esc(route(e.train))+'</span>':
+    '<span class="slotTrain">本日の予定はありません</span>';
+  if(next.innerHTML!==html)next.innerHTML=html;
+}
 function paintUpcoming(){
-  const n=now(),pending=events.filter(x=>q.eligible(x)&&n<=q.deadline(x)&&x.key!==activeRequest?.event?.key);
+  const n=now(),minute=minuteStart(n);
+  // While stopped, show the first scheduled slot that starting now could still play.
+  const pending=events.filter(x=>x.key!==activeRequest?.event?.key && (q.armed
+    ?q.eligible(x)&&n<=q.deadline(x)
+    :x.enabled&&x.at>=minute&&!q.status(x)));
   const e=pending[0],count=e?pending.filter(x=>x.at===e.at).length:0;
+  paintDeskSummary(e,count);
   const inactive=!q.armed||needsTap;
   $('upcomingLabel').textContent=!q.armed?'自動放送 停止中':needsTap?'音声の再開待ち':count>1?'次の自動放送・同時刻 '+count+'件':'次の自動放送';
   $('upcoming').classList.toggle('paused',inactive);
@@ -630,12 +653,25 @@ function desk(){
   const t=train(),c=conf(),times=gateTimes(t,c.times),pos=$('roster')?.scrollTop;
   const kindsHere=t.terminal?['arrival']:[...kinds,'approach','arrival'];
   $('root').innerHTML=`<div class="desk">
-    <aside class="panel lineup">
-      <div class="pad"><div class="spread"><h2>${icon('train')}列車一覧</h2><small>全 ${cat.trains.length} 列車</small></div>
-      <div class="search">${icon('search')}<input id="search" type="search" value="${esc(search)}" placeholder="時刻・行き先・列車番号" aria-label="列車を検索"></div>
-      <div class="tabs">${[['all','すべて'],['express','特急'],['local','普通']].map(([i,n])=>btn('filter',n,'',selected(filter,i),'data-id="'+i+'" aria-pressed="'+(filter===i)+'"')).join('')}</div></div>
-      <div class="rosterHead"><span>時刻</span><span>列車・行き先</span><span>番線</span></div>
-      <div id="roster"></div></aside>
+    <aside class="deskSide">
+      <div class="panel lineup">
+        <div class="pad"><div class="spread"><h2>${icon('train')}列車一覧</h2><small>全 ${cat.trains.length} 列車</small></div>
+          <div class="search">${icon('search')}<input id="search" type="search" value="${esc(search)}" placeholder="時刻・行き先・列車番号" aria-label="列車を検索"></div>
+          <div class="tabs">${[['all','すべて'],['express','特急'],['local','普通']].map(([i,n])=>btn('filter',n,'',selected(filter,i),'data-id="'+i+'" aria-pressed="'+(filter===i)+'"')).join('')}</div></div>
+        <div class="rosterHead"><span>時刻</span><span>列車・行き先</span><span>番線</span></div>
+        <div id="roster"></div>
+      </div>
+      <section class="panel deskSummary" aria-label="放送卓の時計と自動放送">
+        <div class="summaryTop">
+          <div class="summaryClock"><span>${icon('clock')}${clockTest?'確認用時刻':'現在時刻'}</span><time id="deskTime"></time></div>
+          <strong id="deskAuto" role="status"></strong>
+        </div>
+        <button type="button" data-do="view" data-id="time" class="summaryNext">
+          <span class="summaryLabel">次の放送予定 ${icon('arrow')}</span>
+          <span id="deskNext"></span>
+        </button>
+      </section>
+    </aside>
     <div class="right" id="detail">
       <section class="panel info">
         <div class="spread top"><div>
@@ -666,7 +702,7 @@ function desk(){
       </section>
       ${connections(t)}
     </div></div>`;
-  checkPlatformOptions();roster();
+  checkPlatformOptions();roster();paintClock();
   if(pos!==undefined)$('roster').scrollTop=pos;
   else if($('roster').querySelector('.active'))$('roster').scrollTop=Math.max(0,$('roster').querySelector('.active').offsetTop-90);
 }
@@ -1127,7 +1163,10 @@ async function act(b){
   const {id,kind,do:a}=b.dataset;
   const item=items()[+id];
   switch(a){
-    case 'view':view=id;render();break;
+    case 'view':
+      view=id;render();
+      if(b.classList.contains('summaryNext')&&$('root').getBoundingClientRect().top<0)$('root').scrollIntoView({block:'start'});
+      break;
     case 'freeFilter':filterFree(id);break;
     case 'folder':{
       freeFolder=id;filterFree(freeFilter);
@@ -1139,7 +1178,7 @@ async function act(b){
     case 'freeClear':resetFreeFilter();$('freeQuery').value='';filterFree('all');$('freeQuery').focus();break;
     case 'select':goTrain(id);break;
     case 'dismiss':warn('');break;
-    case 'filter':filter=id;desk();$('roster').scrollTop=0;break;
+    case 'filter':filter=id;render();$('roster').scrollTop=0;break;
     case 'gateSettings':gateWaitUI.edit(train(),conf());break;
     case 'times':editTimes(kind);break;
     case 'minutes':$('delay').value=id;updateTimeForm();break;

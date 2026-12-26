@@ -50,7 +50,7 @@ nav button{position:relative;border:none;border-radius:0;background:none;color:v
 nav button.active{color:var(--green)}
 nav .active:after{content:"";position:absolute;inset:auto 10px -1px;height:3px;background:var(--green);border-radius:4px}
 .clock{margin-left:auto;display:flex;gap:14px;align-items:center;white-space:nowrap}
-.clock time{font-size:24px;letter-spacing:.035em;font-weight:560}
+.clock time{font-size:28px;line-height:1.3;letter-spacing:.035em;font-weight:620}
 .clock span,.station>span{color:var(--muted);font-size:12px}
 .station{padding:18px 0;font-size:14px;font-weight:600}.station b{color:var(--green);display:inline-flex}
 .station .row span{font-size:10px;letter-spacing:.14em;color:var(--muted)}.station>span{font-weight:400}
@@ -72,12 +72,69 @@ progress{height:5px;flex:1;min-width:10px;accent-color:var(--green)}
 .upcoming .numeric{margin-right:6px;font-size:20px}
 .monitorBtns button{font-size:14px;min-height:48px;padding-inline:17px}
 .desk{display:grid;grid-template-columns:minmax(304px,.82fr) minmax(0,2fr);gap:20px;align-items:start}
+.deskSide{min-width:0;align-self:stretch;display:flex;flex-direction:column;gap:14px}
+.deskSummary{background:linear-gradient(110deg,#162b33,#14202d 82%);overflow:hidden}
+.summaryTop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 18px}
+.summaryClock span,.summaryLabel{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;font-weight:600}
+.summaryClock time{display:block;font-size:28px;line-height:1.25;letter-spacing:.025em;font-weight:620}
+#deskAuto{font-size:12px;color:var(--gold);background:#362c21;border:1px solid #695339;display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:20px;white-space:nowrap}
+#deskAuto:before{content:"";display:block;width:7px;height:7px;background:currentColor;border-radius:50%}
+#deskAuto.running{color:var(--green);background:#153e35;border-color:#336c60}
+.summaryNext{display:block;width:100%;padding:12px 18px 14px;white-space:normal;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:#101c28}
+.summaryNext:focus-visible{outline-offset:-3px}
+.summaryLabel{justify-content:space-between}
+#deskNext{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;margin-top:4px;font-size:16px}
+.slotTime{font-size:21px;letter-spacing:.025em;color:var(--green)}
+.slotTrain{width:100%;font-size:14px;font-weight:500;line-height:1.5}
+@media(min-width:871px){
+ .deskSummary{position:sticky;top:14px}
+ .onair .deskSummary{top:124px}
+}
+@media(max-width:1010px){
+ .summaryTop,.summaryNext{padding:11px 13px}.summaryClock time{font-size:23px}
+ #deskAuto{font-size:11px;padding:5px 7px;gap:5px}
+}
+@media(min-width:871px) and (max-height:986px){
+ .deskSide{gap:10px}
+ .deskSide #roster{height:clamp(204px,calc(100dvh - 620px),375px)}
+ .deskSide .train{min-height:70px;padding-block:8px}
+ .summaryTop,.summaryNext{padding:8px 14px}
+ .summaryClock{display:flex;align-items:center;gap:8px}
+ .summaryClock time{font-size:22px}
+ .summaryClock span{font-size:11px;gap:5px}
+ #deskNext{font-size:14px;gap:2px 9px;margin-top:2px}
+ .slotTime{font-size:18px}.slotTrain{font-size:13px}
+}
+@media(min-width:871px) and (max-height:830px){
+ .lineup .pad{padding-block:10px}
+ .lineup .search{margin:8px 0}
+ .deskSide #roster{height:clamp(195px,calc(100dvh - 582px),245px)}
+ .deskSide .train{min-height:65px;padding-block:7px}
+}
+@media(max-width:870px){
+ .deskSide{gap:10px}
+ .deskSummary{display:grid;grid-template-columns:1fr 1fr}
+ .summaryNext{border-top:0;border-left:1px solid var(--line)}
+}
+@media(max-width:650px){
+ .deskSummary{display:block}
+ .summaryTop,.summaryNext{padding:9px 13px}
+ .summaryClock{display:flex;align-items:center;gap:8px}
+ .summaryClock time{font-size:21px}
+ #deskNext{font-size:14px;gap:4px 9px}
+ .summaryNext{border-left:0;border-top:1px solid var(--line)}
+ .slotTime{font-size:17px}.slotTrain{font-size:13px;width:auto}
+}
+@media(max-width:365px),(min-width:871px) and (max-width:1230px) and (max-height:986px){
+ .summaryClock span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .summaryClock time{font-size:22px}
+}
 .lineup{overflow:hidden}.pad{padding:20px 21px}
 .search{position:relative;margin:17px 0 12px}.search .ico{position:absolute;left:12px;top:12px;color:#8398aa}.search input{width:100%;padding-left:38px}
 .tabs{padding:3px;gap:2px;background:var(--rail);border:1px solid var(--line);border-radius:9px}
 .tabs button{padding:6px 14px;min-height:34px;color:var(--muted);border-color:transparent;background:transparent;flex:1;border-radius:6px;font-size:13px}
 .tabs button.active{background:#293d4a;color:#f1f7ff;box-shadow:0 1px 4px #0002}.tabs button:hover{color:var(--green)}
-#roster{position:relative;height:clamp(435px,calc(100dvh - 466px),810px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--lite) transparent}
+#roster{position:relative;height:clamp(304px,calc(100dvh - 682px),810px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--lite) transparent}
 .train,.rosterHead{padding:12px 21px;display:grid;grid-template-columns:68px minmax(0,1fr) 28px;gap:10px;text-align:left;align-items:center}
 .rosterHead{color:var(--muted);font-size:11px;background:#101a24;padding-block:8px}
 .train{width:100%;border-radius:0;background:transparent;border:0;border-top:1px solid var(--line);white-space:normal;min-height:76px}
@@ -172,7 +229,7 @@ summary{font-size:13px;color:var(--blue)}details[open] summary{margin-bottom:8px
 .editor .title{padding-bottom:0}.wide{width:calc(100% - 28px);margin:14px}.cut{margin-top:12px}.cut h4{overflow-wrap:anywhere}.cut .icon{padding:5px;min-height:30px}
 .cut .row{gap:4px}.crop{margin-bottom:0;gap:8px}.crop input{padding-inline:6px}
 @media(max-width:1160px){
- .wrap{width:calc(100% - 40px)}.headrow{gap:16px}.clock{flex-direction:column;align-items:flex-end;gap:0}.clock time{font-size:21px}
+ .wrap{width:calc(100% - 40px)}.headrow{gap:16px}.clock{flex-direction:column;align-items:flex-end;gap:0}.clock time{font-size:24px}
  nav{margin-left:0;gap:2px}nav button{padding-inline:11px}.action{padding-inline:18px;gap:8px}
  .buttonRow button{padding-inline:10px}.buttonRow .play{min-width:72px}
  .desk{gap:14px;grid-template-columns:295px 1fr}.train,.rosterHead{padding-inline:16px;gap:6px}
@@ -198,7 +255,7 @@ summary{font-size:13px;color:var(--blue)}details[open] summary{margin-bottom:8px
 }
 @media(max-width:650px){
  .wrap{width:calc(100% - 24px)}.brand{font-size:15px;gap:7px}.brand img{height:31px;width:31px}.brand small{font-size:9px}.brand span{font-size:13px;margin-left:3px}
- .headrow{gap:6px}.clock span{font-size:10px}.clock time{font-size:18px}.headrow .icon{padding:7px;min-height:34px}
+ .headrow{gap:6px}.clock span{font-size:10px}.clock time{font-size:21px}.headrow .icon{padding:7px;min-height:34px}
  .station{padding:10px 0;font-size:12px}.station .row span{display:none}.station>span{font-size:11px;text-align:right;width:70%}
  nav button{font-size:12px;padding:4px;gap:4px}.monitor{padding:13px 14px;grid-template-columns:100%;gap:9px;margin-bottom:14px}
  .monitorBtns{grid-column:1;grid-row:auto}.monitorBtns button{flex:1;min-height:42px}.monitorBtns #arm{flex:1.65}
@@ -216,7 +273,7 @@ summary{font-size:13px;color:var(--blue)}details[open] summary{margin-bottom:8px
  .finder{padding-inline:11px;gap:6px}.clip{grid-template-columns:minmax(0,1fr) auto;gap:5px}.clip>div{grid-row:span 2}.clip button{padding:5px 10px;min-height:34px}
  .cut .spread{flex-wrap:wrap}.cut .row{gap:12px}.tableBox{font-size:12px}th,td{padding:8px}
 }
-@media(max-width:420px){nav button .ico{display:none}.station .row{gap:4px}.station>span{max-width:66%}.clock span{font-size:9px}.clock time{font-size:16px}.top{align-items:flex-start}.top>div{width:100%}.platforms{display:flex;align-items:center;gap:12px}.platforms label{margin:0}.platforms .tabs{flex:1}.brand{font-size:14px}.headrow .icon{padding:5px}.tabs button{padding-inline:6px}#progressBox small{font-size:10px}}
+@media(max-width:420px){nav button .ico{display:none}.station .row{gap:4px}.station>span{max-width:66%}.clock span{font-size:9px}.clock time{font-size:19px}.top{align-items:flex-start}.top>div{width:100%}.platforms{display:flex;align-items:center;gap:12px}.platforms label{margin:0}.platforms .tabs{flex:1}.brand{font-size:14px}.headrow .icon{padding:5px}.tabs button{padding-inline:6px}#progressBox small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .onair .monitor{position:sticky;top:6px;z-index:3;box-shadow:0 5px 18px #0005}
 #dialogStop{margin-left:auto;margin-right:8px}
