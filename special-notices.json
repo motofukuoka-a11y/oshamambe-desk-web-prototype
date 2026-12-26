@@ -465,11 +465,11 @@
       },
       "item.7": {
         "text": "メガネをお忘れになったお客様、",
-        "id": "45025175fc1138dc"
+        "id": "77594beac059fcf9"
       },
       "item.8": {
         "text": "サングラスをお忘れになったお客様、",
-        "id": "d099546389f1524c"
+        "id": "799a426777384caf"
       },
       "item.9": {
         "text": "腕時計をお忘れになったお客様、",
@@ -477,11 +477,11 @@
       },
       "item.10": {
         "text": "お飲み物をお忘れになったお客様、",
-        "id": "6ca0458c7de98705"
+        "id": "ce23d2d37a110039"
       },
       "item.11": {
         "text": "お菓子をお忘れになったお客様、",
-        "id": "a4eb2e588874fbce"
+        "id": "3e896760c87b5977"
       },
       "item.12": {
         "text": "おみやげ類をお忘れになったお客様、",
@@ -1369,23 +1369,23 @@
       },
       "aboard.terminal-muroran-0852": {
         "text": "先ほど到着いたしました、室蘭発長万部行き普通列車の車内にて、",
-        "id": "6ec2eabed590b13e"
+        "id": "c3ebccf6e1bafee1"
       },
       "aboard.terminal-hakodate-1051": {
         "text": "先ほど到着いたしました、函館発長万部行き普通列車の車内にて、",
-        "id": "4864f4dfcc3b175c"
+        "id": "cae7192ea6be7b9f"
       },
       "aboard.terminal-kutchan-1350": {
         "text": "先ほど到着いたしました、倶知安発長万部行き普通列車の車内にて、",
-        "id": "d0becc64f244b989"
+        "id": "4a6413c82bd4ff02"
       },
       "aboard.terminal-hakodate-1449": {
         "text": "先ほど到着いたしました、函館発長万部行き普通列車の車内にて、",
-        "id": "4864f4dfcc3b175c"
+        "id": "cae7192ea6be7b9f"
       },
       "aboard.terminal-higashi-muroran-1523": {
         "text": "先ほど到着いたしました、東室蘭発長万部行き普通列車の車内にて、",
-        "id": "b39dcd6b77c466f5"
+        "id": "8d869508e4f05746"
       },
       "place.4": {
         "text": "先ほど到着いたしました、タクシーの車内にて、",
@@ -1438,12 +1438,12 @@
         "id": "e9145604159bda45"
       },
       "lost": {
-        "text": "May I have your attention, please. An item has just been handed in. It was found at the following location.",
-        "id": "eaf707a3cdf6dc88"
+        "text": "May I have your attention, please. Lost property has just been handed in. It was found at the following location.",
+        "id": "57992906bca1d329"
       },
       "desk": {
-        "text": "If you think it may be yours, please come to the counter at the ticket gate.",
-        "id": "33b29bb771b67560"
+        "text": "If you think this may be yours, please come to the counter at the ticket gate.",
+        "id": "558f0a9e27ec5220"
       },
       "and": {
         "text": "and",
@@ -1502,12 +1502,12 @@
         "id": "5b05e81e9e83dd25"
       },
       "item.11": {
-        "text": "The items are some snacks.",
-        "id": "097ce9505025cc7b"
+        "text": "Some snacks were found.",
+        "id": "6e5d14a0c19d3a20"
       },
       "item.12": {
-        "text": "The items are some souvenirs.",
-        "id": "202ab5f0d48a1451"
+        "text": "Some souvenirs were found.",
+        "id": "08cf85fd9272f6c1"
       },
       "train.3D": {
         "text": "the 9:07 AM Limited Express Hokuto No. 3 for Sapporo",
@@ -2391,23 +2391,23 @@
       },
       "aboard.terminal-muroran-0852": {
         "text": "On the local train from Muroran that has just arrived at Oshamambe.",
-        "id": "f9849b61042a6f42"
+        "id": "3b1c29183cca1700"
       },
       "aboard.terminal-hakodate-1051": {
         "text": "On the local train from Hakodate that has just arrived at Oshamambe.",
-        "id": "a23233aa6c6efc7e"
+        "id": "dede78d80cdd8be2"
       },
       "aboard.terminal-kutchan-1350": {
         "text": "On the local train from Kutchan that has just arrived at Oshamambe.",
-        "id": "e2c686225c753f69"
+        "id": "e53a0069817db363"
       },
       "aboard.terminal-hakodate-1449": {
         "text": "On the local train from Hakodate that has just arrived at Oshamambe.",
-        "id": "a23233aa6c6efc7e"
+        "id": "dede78d80cdd8be2"
       },
       "aboard.terminal-higashi-muroran-1523": {
         "text": "On the local train from Higashi-Muroran that has just arrived at Oshamambe.",
-        "id": "9c68768abc7d4d20"
+        "id": "638432f493b78bf6"
       },
       "place.4": {
         "text": "In a taxi that has just arrived at the station.",
@@ -4443,7 +4443,7 @@
       },
       "aboard.terminal-kutchan-1350": {
         "text": "À bord du train local en provenance de Kutchan qui vient d’arriver à Oshamambe.",
-        "id": "34bf2989361ac37d"
+        "id": "198b6f4f7af81e89"
       },
       "aboard.terminal-hakodate-1449": {
         "text": "À bord du train local en provenance de Hakodate qui vient d’arriver à Oshamambe.",
@@ -4451,7 +4451,7 @@
       },
       "aboard.terminal-higashi-muroran-1523": {
         "text": "À bord du train local en provenance de Higashi-Muroran qui vient d’arriver à Oshamambe.",
-        "id": "df58cc9eb9557f9a"
+        "id": "02e2b6e6570b6a78"
       },
       "place.4": {
         "text": "Dans un taxi qui vient d’arriver à la gare.",
@@ -4505,7 +4505,7 @@
       },
       "lost": {
         "text": "방금 접수된 분실물에 대해 안내 말씀드립니다. 물건이 발견된 곳은",
-        "id": "504e39cce42a05a8"
+        "id": "c787d2bf3ae939c1"
       },
       "desk": {
         "text": "본인의 물건으로 짐작되시는 분은 개찰구 창구로 와 주시기 바랍니다.",
@@ -4557,11 +4557,11 @@
       },
       "item.8": {
         "text": "분실물은 선글라스입니다.",
-        "id": "d62766e37bd658f9"
+        "id": "49f7d4db09bd5706"
       },
       "item.9": {
         "text": "분실물은 손목시계입니다.",
-        "id": "ea30808a6e1eed1f"
+        "id": "76c72a17cddaa3f8"
       },
       "item.10": {
         "text": "분실물은 음료입니다.",
@@ -5579,7 +5579,7 @@
       },
       "item.8": {
         "text": "Đồ bỏ quên là một cặp kính râm.",
-        "id": "ab55b73b4ab551c2"
+        "id": "022386830458f09c"
       },
       "item.9": {
         "text": "Đồ bỏ quên là một chiếc đồng hồ đeo tay.",
@@ -6479,23 +6479,23 @@
       },
       "aboard.terminal-muroran-0852": {
         "text": "Trên chuyến tàu thường từ Muroran vừa đến ga Oshamambe.",
-        "id": "e1cd551529905e99"
+        "id": "465964f1fc3810fb"
       },
       "aboard.terminal-hakodate-1051": {
         "text": "Trên chuyến tàu thường từ Hakodate vừa đến ga Oshamambe.",
-        "id": "a07a509d95efc478"
+        "id": "4283bec99aeac50f"
       },
       "aboard.terminal-kutchan-1350": {
         "text": "Trên chuyến tàu thường từ Kutchan vừa đến ga Oshamambe.",
-        "id": "d1acfb5c3f7c8b13"
+        "id": "ae5cc30f9450fb8f"
       },
       "aboard.terminal-hakodate-1449": {
         "text": "Trên chuyến tàu thường từ Hakodate vừa đến ga Oshamambe.",
-        "id": "a07a509d95efc478"
+        "id": "4283bec99aeac50f"
       },
       "aboard.terminal-higashi-muroran-1523": {
         "text": "Trên chuyến tàu thường từ Higashi-Muroran vừa đến ga Oshamambe.",
-        "id": "130dd0c3dabc17ec"
+        "id": "ca19dd177840e649"
       },
       "place.4": {
         "text": "Trong chiếc taxi vừa đến nhà ga.",
@@ -6601,11 +6601,11 @@
       },
       "item.8": {
         "text": "Barang yang ditemukan berupa kacamata hitam.",
-        "id": "b379bb264ee60efb"
+        "id": "b34203fc2bf69fa3"
       },
       "item.9": {
         "text": "Barang yang ditemukan berupa sebuah jam tangan.",
-        "id": "c5c0ef1bf218bb71"
+        "id": "328a6f655e68b190"
       },
       "item.10": {
         "text": "Barang yang ditemukan berupa minuman.",
@@ -7509,7 +7509,7 @@
       },
       "aboard.terminal-kutchan-1350": {
         "text": "Di dalam kereta lokal dari Kutchan yang baru saja tiba di Stasiun Oshamambe.",
-        "id": "386db178552890da"
+        "id": "c28b09eec51509c5"
       },
       "aboard.terminal-hakodate-1449": {
         "text": "Di dalam kereta lokal dari Hakodate yang baru saja tiba di Stasiun Oshamambe.",

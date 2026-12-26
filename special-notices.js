@@ -1,6 +1,8 @@
 // AIR and WEB share this file. The forms never mutate the train timetable.
 (() => {
   'use strict';
+  // Pauses before the location, the item and the collection instructions, in ms.
+  const lostPauses = {ja:[290,45,70], en:[305,145,180], fr:[160,145,180], ko:[160,70,80]};
   const titles = {cancel:'運休', stop:'運転見合わせ', lost:'忘れ物'};
   const languages = ['ja','en','zh','fr','ko','vi','id'];
   const escape = value => String(value ?? '').replace(/[&<>"']/g,
@@ -103,8 +105,7 @@
       rows.forEach(({key, gap, comma}, i) => {
         const clip = c.clips[lang]?.[key];
         check(clip?.id && clip.text?.trim(), c.languages[lang] + 'の' + unavailable);
-        // Match the AIR pause after the full lost-property introduction.
-        if (form.kind === 'lost' && i === 1) gap = ({ja:290,en:305})[lang] ?? gap;
+        if (form.kind === 'lost' && i > 0) gap = lostPauses[lang]?.[i - 1] ?? gap;
         tracks.push({id:clip.id, language:lang, guardMs:30, gapMs: i === 0 && tracks.length ? 600 : gap});
         if (comma && !/[,、，]$/.test(text)) text += lang === 'ja' ? '、' : lang === 'zh' ? '，' : ',';
         let phrase = clip.text.trim();
