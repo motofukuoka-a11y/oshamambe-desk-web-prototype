@@ -1,4 +1,4 @@
-import {validLanguage,addLanguages,delayKeys,gateDelayText,maxDelayMinutes,connectionVoice} from './planner.js?v=20261216-six-1-r15';
+import {validLanguage,addLanguages,delayKeys,gateDelayText,maxDelayMinutes,connectionVoice} from './planner.js?v=20261216-six-1-r16';
 
 // A route belongs to a single originating train and, for a transfer, one
 // outbound train. Neither the selected tab nor the arrival checkboxes own it.
