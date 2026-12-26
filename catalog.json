@@ -17343,7 +17343,7 @@
     },
     "7D-bridge-2": {
       "ja": "679fbb2181eaeb4e",
-      "en": "c9446cf6ccc41436"
+      "en": "ee084e905658a28d"
     },
     "7D-bridge-3": {
       "ja": "eb728c0eea9e1690",
@@ -17363,7 +17363,7 @@
     },
     "2842D-bridge-3": {
       "ja": "fd3ae794a6e81d6b",
-      "en": "e8aaafc226f8424c"
+      "en": "1cccbb50aa23738d"
     },
     "2842D-bridge-4": {
       "ja": "dfb8fc0f95468b82",
@@ -17383,7 +17383,7 @@
     },
     "2943D-bridge-4": {
       "ja": "dd68b1d7647333cf",
-      "en": "434e25ca8584f171"
+      "en": "b3b0280b995537f0"
     },
     "12D-bridge-1": {
       "ja": "5d819d5e555d51c3",
@@ -17399,7 +17399,7 @@
     },
     "13D-bridge-2": {
       "ja": "fc2e2456beefea12",
-      "en": "069b37981ed818a7"
+      "en": "c7d57391c3e7dd8a"
     },
     "12D-bridge-3": {
       "ja": "210145178a3ab836",
@@ -17435,7 +17435,7 @@
     },
     "481D-opposite-4": {
       "ja": "cc76b5676d9c2e2f",
-      "en": "97cb4c1a58c42c6a"
+      "en": "8f06dfdcba1b7d06"
     },
     "481D-opposite-3": {
       "ja": "8be08b8e55313ceb",
@@ -17693,7 +17693,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -17747,7 +17747,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -17783,7 +17783,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -17891,7 +17891,7 @@
           "64c6162e98a90f8b"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -17927,7 +17927,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -17963,7 +17963,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -17981,7 +17981,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -18017,7 +18017,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -18035,7 +18035,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -18071,7 +18071,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -18107,7 +18107,7 @@
           "f0325497f2cebe77"
         ],
         "en": [
-          "901d2b3b8d444f6d"
+          "20955da1310cdb0b"
         ]
       },
       "late": {
@@ -20786,12 +20786,12 @@
       "duration": 9.455
     },
     {
-      "id": "901d2b3b8d444f6d",
+      "id": "20955da1310cdb0b",
       "title": "普通列車",
       "category": "到着",
       "text": "Thank you for using JR Hokkaido. We will shortly be arriving at Oshamambe Station. Please take all your belongings with you when you leave the train.",
       "lang": "en",
-      "duration": 10.438
+      "duration": 10.331
     },
     {
       "id": "a519512ad37a33b3",
@@ -22562,12 +22562,12 @@
       "duration": 9.816
     },
     {
-      "id": "c9446cf6ccc41436",
+      "id": "ee084e905658a28d",
       "title": "11:33発 札幌行き 特急北斗7号 / 橋を渡り2番",
       "category": "乗換",
       "text": "The 11:33 AM Limited Express Hokuto No. 7 bound for Sapporo departs from Platform 2. Please cross the footbridge to reach the platform.",
       "lang": "en",
-      "duration": 12.38
+      "duration": 10.88
     },
     {
       "id": "eb728c0eea9e1690",
@@ -24378,12 +24378,12 @@
       "duration": 10.66
     },
     {
-      "id": "e8aaafc226f8424c",
+      "id": "1cccbb50aa23738d",
       "title": "13:38発 渡島砂原経由函館行き 普通列車 / 橋を渡り3番",
       "category": "乗換",
       "text": "The 1:38 PM local train bound for Hakodate via Oshima-Sawara departs from Platform 3. Please cross the footbridge to reach the platform.",
       "lang": "en",
-      "duration": 12.159
+      "duration": 10.561
     },
     {
       "id": "43378b530c59bdea",
@@ -24794,12 +24794,12 @@
       "duration": 8.717
     },
     {
-      "id": "434e25ca8584f171",
+      "id": "b3b0280b995537f0",
       "title": "14:45発 ニセコ方面倶知安行き 普通列車 / 橋を渡り4番",
       "category": "乗換",
       "text": "The 2:45 PM local train bound for Kutchan via Niseko departs from Platform 4. Please cross the footbridge to reach the platform.",
       "lang": "en",
-      "duration": 10.607
+      "duration": 10.471
     },
     {
       "id": "5d819d5e555d51c3",
@@ -24858,12 +24858,12 @@
       "duration": 8.786
     },
     {
-      "id": "069b37981ed818a7",
+      "id": "c7d57391c3e7dd8a",
       "title": "15:05発 札幌行き 特急北斗13号 / 橋を渡り2番",
       "category": "乗換",
       "text": "The 3:05 PM Limited Express Hokuto No. 13 bound for Sapporo departs from Platform 2. Please cross the footbridge to reach the platform.",
       "lang": "en",
-      "duration": 11.05
+      "duration": 10.491
     },
     {
       "id": "210145178a3ab836",
@@ -25578,12 +25578,12 @@
       "duration": 8.855
     },
     {
-      "id": "97cb4c1a58c42c6a",
+      "id": "8f06dfdcba1b7d06",
       "title": "15:30発 東室蘭行き 普通列車 / 向かい側4番",
       "category": "乗換",
       "text": "The 3:30 PM local train bound for Higashi-Muroran departs from Platform 4. It is on the opposite side of this platform.",
       "lang": "en",
-      "duration": 10.633
+      "duration": 9.293
     },
     {
       "id": "8be08b8e55313ceb",

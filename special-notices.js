@@ -12,6 +12,12 @@
       && c.trains?.length && c.trains.every(t => t.id && t.label && !t.terminal)
       && new Set(c.trains.map(t=>t.id)).size === c.trains.length
       && ['reasons','stations','places','items','minutes'].every(k => c[k]?.length), unavailable);
+    if (c.arrivals !== undefined || c.places.length !== 3) {
+      check(Array.isArray(c.arrivals) && c.arrivals.length
+        && c.arrivals.every(t => t.id?.startsWith('terminal-') && t.label?.trim())
+        && new Set([...c.trains,...c.arrivals].map(t=>t.id)).size === c.trains.length + c.arrivals.length
+        && c.places[3] === 'タクシー車内' && c.places[4] === 'バス車内', unavailable);
+    }
     return c;
   }
   function draft(kind) {
@@ -32,7 +38,7 @@
     if (kind === 'lost') {
       add('lost');
       if (place === 'train') {
-        check(validTrain(aboard), 'お忘れ物のあった列車を選んでください。');
+        check(validTrain(aboard) || c.arrivals?.some(t => t.id === aboard), 'お忘れ物のあった列車を選んでください。');
         add('aboard.' + aboard, 160);
         payload.aboard = aboard;
       } else {
@@ -97,6 +103,8 @@
       rows.forEach(({key, gap, comma}, i) => {
         const clip = c.clips[lang]?.[key];
         check(clip?.id && clip.text?.trim(), c.languages[lang] + 'の' + unavailable);
+        // Match the AIR pause after the full lost-property introduction.
+        if (form.kind === 'lost' && i === 1) gap = ({ja:290,en:305})[lang] ?? gap;
         tracks.push({id:clip.id, language:lang, guardMs:30, gapMs: i === 0 && tracks.length ? 600 : gap});
         if (comma && !/[,、，]$/.test(text)) text += lang === 'ja' ? '、' : lang === 'zh' ? '，' : ',';
         let phrase = clip.text.trim();
@@ -116,9 +124,12 @@
     return `<label class="sn-tick ${css}"><input type="checkbox" data-sn="${field}" ${on ? 'checked' : ''}><span>${escape(text)}</span></label>`;
   }
   const numbered = arr => arr.map((text, i) => [String(i + 1), text]);
-  function select(field, title, choices, value, hint='選択してください') {
-    const options = choices.map(([id, text, disabled]) => `<option value="${escape(id)}" ${value === id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${escape(text)}</option>`);
-    const selection = choices.find(([id]) => id === value)?.[1];
+  function select(field, title, choices, value, hint='選択してください', grouped=false) {
+    const option = ([id, text, disabled]) => `<option value="${escape(id)}" ${value === id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${escape(text)}</option>`;
+    const options = grouped ? choices.map(([label, list]) =>
+      `<optgroup label="${escape(label)}">${list.map(option).join('')}</optgroup>`) : choices.map(option);
+    const all = grouped ? choices.flatMap(([,list]) => list) : choices;
+    const selection = all.find(([id]) => id === value)?.[1];
     const fullLabel = selection?.length > 12 ? '<small class="sn-full">'+escape(selection)+'</small>' : '';
     return `<label class="sn-field"><span>${escape(title)}</span><select data-sn="${field}"><option value="">${escape(hint)}</option>${options.join('')}</select>${fullLabel}</label>`;
   }
@@ -127,8 +138,10 @@
       c.trains.map(t => [t.id, t.label, used.includes(t.id)]), value, '発時刻・行き先・列車を選択');
     const station = (key, title, hint) => select(key,title,c.stations.map(s => [s,s+'駅付近']),f[key],hint);
     if (f.kind === 'lost') {
+      const groups = [['長万部発', c.trains.map(t => [t.id, t.label])]];
+      if (c.arrivals?.length) groups.push(['長万部着（終着）', c.arrivals.map(t => [t.id, t.label])]);
       return select('place', 'お忘れ物のあった場所', [['train','列車内'],...numbered(c.places)], f.place)
-        + (f.place === 'train' ? trainSelect('aboard','列車',f.aboard) : '')
+        + (f.place === 'train' ? select('aboard','列車',groups,f.aboard,'発車・到着時刻と列車を選択',true) : '')
         + select('item', 'お忘れ物の種類', numbered(c.items), f.item);
     }
     let html = '';

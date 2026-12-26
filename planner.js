@@ -271,6 +271,7 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
       if (i === 0) gapMs = tracks.length ? 550 : 0;
       else if (delayJoin) gapMs = 85;
       else if (transferCount && id === catalog.transfer.intro[language]) gapMs = 130;
+      else if (transferCount && codes[i-1] === catalog.transfer.intro[language]) gapMs = 200;
       else gapMs = 90;
       tracks.push({id, gapMs, en, roomEdges:delayJoin && plan.contextEdges && room.has(id)});
     });

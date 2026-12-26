@@ -1263,13 +1263,13 @@
       ],
       "route.bridge.2": [
         {
-          "id": "44e6a860819b3d73",
+          "id": "4b0adb9f84f8a0f3",
           "text": "Veuillez emprunter la passerelle pour rejoindre la voie 2."
         }
       ],
       "route.bridge.3": [
         {
-          "id": "d9bc32d12b927fec",
+          "id": "44876b6a5d430f4b",
           "text": "Veuillez emprunter la passerelle pour rejoindre la voie 3."
         }
       ],
@@ -1293,7 +1293,7 @@
       ],
       "route.direct.3": [
         {
-          "id": "4c5e61e5be593829",
+          "id": "e17f977389829805",
           "text": "Le départ se fera voie 3."
         }
       ],
@@ -7917,7 +7917,7 @@
       ],
       "transfer.14D": [
         {
-          "id": "6b886b7a662414df",
+          "id": "ee0bf88a32e25413",
           "text": "15点47分发车，开往函馆的特急北斗14号，请按以下提示换乘。"
         }
       ],
@@ -9735,7 +9735,7 @@
     "f0325497f2cebe77": {
       "en": [
         {
-          "id": "901d2b3b8d444f6d",
+          "id": "20955da1310cdb0b",
           "text": "Thank you for using JR Hokkaido. We will shortly be arriving at Oshamambe Station. Please take all your belongings with you when you leave the train."
         }
       ],

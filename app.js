@@ -1,8 +1,8 @@
 import {Player} from './player.js?v=20261216-six-1-r16';
-import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r17';
+import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r18';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r5';
-import {buildPlan,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r17';
-import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r17';
+import {buildPlan,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r18';
+import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r18';
 import {icon} from './icons.js?v=20261216-six-1-r5';
 const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
 const $=id=>document.getElementById(id);
@@ -866,7 +866,10 @@ const noticeUI = globalThis.SpecialNotices?.create({
   async load() {
     const pack = await extension('special-notices','notice-1');
     const roster = cat.trains.filter(t=>!t.terminal);
+    const arrivals = cat.trains.filter(t=>t.terminal);
     if (!pack || JSON.stringify(pack.reasons)!==JSON.stringify(cat.reasons)
+        || pack.arrivals?.length!==arrivals.length || arrivals.some((t,i)=>
+          t.id!==pack.arrivals[i]?.id || pack.arrivals[i].label!==t.time+'着　'+t.origin+'発 '+t.dest+'行き普通列車')
         || pack.trains?.length!==roster.length || roster.some((t,i)=>
           t.id!==pack.trains[i].id || t.label!==pack.trains[i].label))
       throw Error('案内データを読み込めません。通信状態を確認して再読み込みしてください。');
@@ -1306,7 +1309,7 @@ async function extension(name,expectedVersion=version){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r16',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r18',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return data.version===expectedVersion?data:null;
@@ -1318,7 +1321,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r16',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r18',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));

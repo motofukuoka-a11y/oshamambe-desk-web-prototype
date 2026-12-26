@@ -249,7 +249,9 @@
   "places": [
     "駅待合室",
     "券売機付近",
-    "駅前"
+    "駅前",
+    "タクシー車内",
+    "バス車内"
   ],
   "minutes": [
     0,
@@ -414,7 +416,7 @@
       },
       "lost": {
         "text": "お客様に、只今届きましたお忘れ物をお知らせいたします。",
-        "id": "2d87da766e436567"
+        "id": "ae33b766217f9ce7"
       },
       "desk": {
         "text": "お心当たりがございましたら、改札窓口までお越しください。",
@@ -1363,6 +1365,34 @@
       "delay.120": {
         "id": "ab226a7e2a931ad8",
         "text": "現在、2時間遅れで運転しておりますので、"
+      },
+      "aboard.terminal-muroran-0852": {
+        "text": "先ほど到着いたしました、室蘭発長万部行き普通列車の車内にて、",
+        "id": "6ec2eabed590b13e"
+      },
+      "aboard.terminal-hakodate-1051": {
+        "text": "先ほど到着いたしました、函館発長万部行き普通列車の車内にて、",
+        "id": "4864f4dfcc3b175c"
+      },
+      "aboard.terminal-kutchan-1350": {
+        "text": "先ほど到着いたしました、倶知安発長万部行き普通列車の車内にて、",
+        "id": "d0becc64f244b989"
+      },
+      "aboard.terminal-hakodate-1449": {
+        "text": "先ほど到着いたしました、函館発長万部行き普通列車の車内にて、",
+        "id": "4864f4dfcc3b175c"
+      },
+      "aboard.terminal-higashi-muroran-1523": {
+        "text": "先ほど到着いたしました、東室蘭発長万部行き普通列車の車内にて、",
+        "id": "b39dcd6b77c466f5"
+      },
+      "place.4": {
+        "text": "先ほど到着いたしました、タクシーの車内にて、",
+        "id": "a3ec386f2c31e8f6"
+      },
+      "place.5": {
+        "text": "先ほど到着いたしました、バスの車内にて、",
+        "id": "56ee17fe8091b4bd"
       }
     },
     "en": {
@@ -1404,7 +1434,7 @@
       },
       "lost": {
         "text": "May I have your attention, please. An item has just been handed in. It was found at the following location.",
-        "id": "095c0957ff55e1dd"
+        "id": "eaf707a3cdf6dc88"
       },
       "desk": {
         "text": "If you think it may be yours, please come to the counter at the ticket gate.",
@@ -2353,6 +2383,34 @@
       "delay.120": {
         "id": "e0406bffdd90b8ad",
         "text": "This train is running approximately 2 hours late."
+      },
+      "aboard.terminal-muroran-0852": {
+        "text": "On the local train from Muroran that has just arrived at Oshamambe.",
+        "id": "f9849b61042a6f42"
+      },
+      "aboard.terminal-hakodate-1051": {
+        "text": "On the local train from Hakodate that has just arrived at Oshamambe.",
+        "id": "a23233aa6c6efc7e"
+      },
+      "aboard.terminal-kutchan-1350": {
+        "text": "On the local train from Kutchan that has just arrived at Oshamambe.",
+        "id": "e2c686225c753f69"
+      },
+      "aboard.terminal-hakodate-1449": {
+        "text": "On the local train from Hakodate that has just arrived at Oshamambe.",
+        "id": "a23233aa6c6efc7e"
+      },
+      "aboard.terminal-higashi-muroran-1523": {
+        "text": "On the local train from Higashi-Muroran that has just arrived at Oshamambe.",
+        "id": "9c68768abc7d4d20"
+      },
+      "place.4": {
+        "text": "In a taxi that has just arrived at the station.",
+        "id": "445c61f1405e7401"
+      },
+      "place.5": {
+        "text": "On a bus that has just arrived at the station.",
+        "id": "b44a1fdcdeb9fda4"
       }
     },
     "zh": {
@@ -3343,6 +3401,34 @@
       "delay.120": {
         "id": "dc817b5214998e61",
         "text": "本次列车晚点约两小时。"
+      },
+      "aboard.terminal-muroran-0852": {
+        "text": "刚刚抵达长万部站、从室兰开来的普通列车上。",
+        "id": "9e4716f74b1fc478"
+      },
+      "aboard.terminal-hakodate-1051": {
+        "text": "刚刚抵达长万部站、从函馆开来的普通列车上。",
+        "id": "e92c2e12175b48e3"
+      },
+      "aboard.terminal-kutchan-1350": {
+        "text": "刚刚抵达长万部站、从俱知安开来的普通列车上。",
+        "id": "20ec44b9961a0eda"
+      },
+      "aboard.terminal-hakodate-1449": {
+        "text": "刚刚抵达长万部站、从函馆开来的普通列车上。",
+        "id": "e92c2e12175b48e3"
+      },
+      "aboard.terminal-higashi-muroran-1523": {
+        "text": "刚刚抵达长万部站、从东室兰开来的普通列车上。",
+        "id": "4fbc8357cff48938"
+      },
+      "place.4": {
+        "text": "刚刚到站的出租车上。",
+        "id": "6ddd44c0b08adddf"
+      },
+      "place.5": {
+        "text": "刚刚到站的巴士上。",
+        "id": "0b4b80884b6d72a3"
       }
     },
     "fr": {
@@ -4333,6 +4419,34 @@
       "delay.120": {
         "id": "589f17051f6f8fb5",
         "text": "Ce train a environ deux heures de retard."
+      },
+      "aboard.terminal-muroran-0852": {
+        "text": "À bord du train local en provenance de Muroran qui vient d’arriver à Oshamambe.",
+        "id": "04f791f8cc606b58"
+      },
+      "aboard.terminal-hakodate-1051": {
+        "text": "À bord du train local en provenance de Hakodate qui vient d’arriver à Oshamambe.",
+        "id": "04a916e6ef04052d"
+      },
+      "aboard.terminal-kutchan-1350": {
+        "text": "À bord du train local en provenance de Kutchan qui vient d’arriver à Oshamambe.",
+        "id": "34bf2989361ac37d"
+      },
+      "aboard.terminal-hakodate-1449": {
+        "text": "À bord du train local en provenance de Hakodate qui vient d’arriver à Oshamambe.",
+        "id": "04a916e6ef04052d"
+      },
+      "aboard.terminal-higashi-muroran-1523": {
+        "text": "À bord du train local en provenance de Higashi-Muroran qui vient d’arriver à Oshamambe.",
+        "id": "df58cc9eb9557f9a"
+      },
+      "place.4": {
+        "text": "Dans un taxi qui vient d’arriver à la gare.",
+        "id": "eeec1a0216b23161"
+      },
+      "place.5": {
+        "text": "Dans un bus qui vient d’arriver à la gare.",
+        "id": "ebb26e7543978e19"
       }
     },
     "ko": {
@@ -4378,7 +4492,7 @@
       },
       "desk": {
         "text": "본인의 물건으로 짐작되시는 분은 개찰구 창구로 와 주시기 바랍니다.",
-        "id": "51bcd549f2e410f6"
+        "id": "230cd1aa2fdb7b95"
       },
       "and": {
         "text": "그리고",
@@ -4398,51 +4512,51 @@
       },
       "item.1": {
         "text": "분실물은 가방입니다.",
-        "id": "575ef292a6738c38"
+        "id": "c4299dcd185c627f"
       },
       "item.2": {
         "text": "분실물은 배낭입니다.",
-        "id": "15b977274bf82795"
+        "id": "bba097bf65080187"
       },
       "item.3": {
         "text": "분실물은 우산입니다.",
-        "id": "b647446cf275fc4e"
+        "id": "0f11b376556b11b6"
       },
       "item.4": {
         "text": "분실물은 모자입니다.",
-        "id": "91513c7da167dd9a"
+        "id": "768277eb5c918b1f"
       },
       "item.5": {
         "text": "분실물은 목도리입니다.",
-        "id": "fe504e3e95f28948"
+        "id": "3da5ae4c4fc63290"
       },
       "item.6": {
         "text": "분실물은 재킷입니다.",
-        "id": "1c4021d21d15e487"
+        "id": "dd7d7250e7917dc4"
       },
       "item.7": {
         "text": "분실물은 안경입니다.",
-        "id": "f0f0b4687c4e2609"
+        "id": "eb2b9b1ec513f8ff"
       },
       "item.8": {
         "text": "분실물은 선글라스입니다.",
-        "id": "31b87ccf4b150ff4"
+        "id": "d62766e37bd658f9"
       },
       "item.9": {
         "text": "분실물은 손목시계입니다.",
-        "id": "b7e59d07831818c5"
+        "id": "ea30808a6e1eed1f"
       },
       "item.10": {
         "text": "분실물은 음료입니다.",
-        "id": "9113992d9d0d7e9f"
+        "id": "10e443efb2fee0ef"
       },
       "item.11": {
         "text": "분실물은 과자입니다.",
-        "id": "0246c9c5e0bfffa8"
+        "id": "c2ba16c02ac158bb"
       },
       "item.12": {
         "text": "분실물은 기념품입니다.",
-        "id": "e797d874a451d70e"
+        "id": "5e27e2a9aadb1390"
       },
       "train.3D": {
         "text": "9시 7분 출발, 삿포로행 특급 호쿠토 3호",
@@ -5323,6 +5437,34 @@
       "delay.120": {
         "id": "e089d89ff7e8a2c6",
         "text": "이 열차는 현재 약 2시간 지연 운행 중입니다."
+      },
+      "aboard.terminal-muroran-0852": {
+        "text": "방금 오샤만베역에 도착한 무로란발 보통 열차 내부입니다.",
+        "id": "239f4639100bdc08"
+      },
+      "aboard.terminal-hakodate-1051": {
+        "text": "방금 오샤만베역에 도착한 하코다테발 보통 열차 내부입니다.",
+        "id": "37c20166f84e22bb"
+      },
+      "aboard.terminal-kutchan-1350": {
+        "text": "방금 오샤만베역에 도착한 굿찬발 보통 열차 내부입니다.",
+        "id": "d0a414bbd71a128f"
+      },
+      "aboard.terminal-hakodate-1449": {
+        "text": "방금 오샤만베역에 도착한 하코다테발 보통 열차 내부입니다.",
+        "id": "37c20166f84e22bb"
+      },
+      "aboard.terminal-higashi-muroran-1523": {
+        "text": "방금 오샤만베역에 도착한 히가시무로란발 보통 열차 내부입니다.",
+        "id": "6b0b657dbb509d40"
+      },
+      "place.4": {
+        "text": "방금 역에 도착한 택시 내부입니다.",
+        "id": "73910be15ac891a0"
+      },
+      "place.5": {
+        "text": "방금 역에 도착한 버스 내부입니다.",
+        "id": "0ab5fa635a936136"
       }
     },
     "vi": {
@@ -6313,6 +6455,34 @@
       "delay.120": {
         "id": "3e35fae4f228689d",
         "text": "Chuyến tàu này hiện trễ khoảng 2 giờ."
+      },
+      "aboard.terminal-muroran-0852": {
+        "text": "Trên chuyến tàu thường từ Muroran vừa đến ga Oshamambe.",
+        "id": "e1cd551529905e99"
+      },
+      "aboard.terminal-hakodate-1051": {
+        "text": "Trên chuyến tàu thường từ Hakodate vừa đến ga Oshamambe.",
+        "id": "a07a509d95efc478"
+      },
+      "aboard.terminal-kutchan-1350": {
+        "text": "Trên chuyến tàu thường từ Kutchan vừa đến ga Oshamambe.",
+        "id": "d1acfb5c3f7c8b13"
+      },
+      "aboard.terminal-hakodate-1449": {
+        "text": "Trên chuyến tàu thường từ Hakodate vừa đến ga Oshamambe.",
+        "id": "a07a509d95efc478"
+      },
+      "aboard.terminal-higashi-muroran-1523": {
+        "text": "Trên chuyến tàu thường từ Higashi-Muroran vừa đến ga Oshamambe.",
+        "id": "130dd0c3dabc17ec"
+      },
+      "place.4": {
+        "text": "Trong chiếc taxi vừa đến nhà ga.",
+        "id": "af3d505499999f37"
+      },
+      "place.5": {
+        "text": "Trên chiếc xe buýt vừa đến nhà ga.",
+        "id": "17ce52e143f98ee0"
       }
     },
     "id": {
@@ -7303,7 +7473,57 @@
       "delay.120": {
         "id": "449d10b3214a7efd",
         "text": "Kereta ini terlambat sekitar dua jam."
+      },
+      "aboard.terminal-muroran-0852": {
+        "text": "Di dalam kereta lokal dari Muroran yang baru saja tiba di Stasiun Oshamambe.",
+        "id": "7b9d106829fcc893"
+      },
+      "aboard.terminal-hakodate-1051": {
+        "text": "Di dalam kereta lokal dari Hakodate yang baru saja tiba di Stasiun Oshamambe.",
+        "id": "11f8284ac965dc84"
+      },
+      "aboard.terminal-kutchan-1350": {
+        "text": "Di dalam kereta lokal dari Kutchan yang baru saja tiba di Stasiun Oshamambe.",
+        "id": "386db178552890da"
+      },
+      "aboard.terminal-hakodate-1449": {
+        "text": "Di dalam kereta lokal dari Hakodate yang baru saja tiba di Stasiun Oshamambe.",
+        "id": "11f8284ac965dc84"
+      },
+      "aboard.terminal-higashi-muroran-1523": {
+        "text": "Di dalam kereta lokal dari Higashi-Muroran yang baru saja tiba di Stasiun Oshamambe.",
+        "id": "eccb907b444ea350"
+      },
+      "place.4": {
+        "text": "Di dalam taksi yang baru saja tiba di stasiun.",
+        "id": "48dc1da88fec8564"
+      },
+      "place.5": {
+        "text": "Di dalam bus yang baru saja tiba di stasiun.",
+        "id": "f7f79c663e53df1e"
       }
     }
-  }
+  },
+  "arrivals": [
+    {
+      "id": "terminal-muroran-0852",
+      "label": "08:52着　室蘭発 長万部行き普通列車"
+    },
+    {
+      "id": "terminal-hakodate-1051",
+      "label": "10:51着　函館発 長万部行き普通列車"
+    },
+    {
+      "id": "terminal-kutchan-1350",
+      "label": "13:50着　倶知安発 長万部行き普通列車"
+    },
+    {
+      "id": "terminal-hakodate-1449",
+      "label": "14:49着　函館発 長万部行き普通列車"
+    },
+    {
+      "id": "terminal-higashi-muroran-1523",
+      "label": "15:23着　東室蘭発 長万部行き普通列車"
+    }
+  ]
 }
