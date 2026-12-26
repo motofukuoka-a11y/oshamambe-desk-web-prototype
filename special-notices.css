@@ -92,3 +92,29 @@
 .freeControls.sn-once {grid-template-columns:minmax(0,1fr)}
 .freeControls.sn-once .sliders {grid-column:1}
 .folderList [data-id^="notice/"] b {white-space:nowrap}
+
+.special-notices .sn-arrivals {
+  border:0; padding:0; margin:0; min-inline-size:0; scroll-margin-block:24px;
+}
+.special-notices .sn-arrivals legend {
+  color:var(--sn-hi); font-weight:700; font-size:14px; padding:0; margin-bottom:6px
+}
+.special-notices .sn-arrivals > div {
+  display:grid; gap:7px; grid-template-columns:repeat(5,minmax(0,1fr))
+}
+.special-notices .sn-arrivals button {
+  position:relative; padding:7px 2px; flex-direction:column; min-width:0;
+  min-height:58px; gap:1px; border:1px solid #57738f; background:#20384f;
+  color:#f5faff; border-radius:8px; line-height:1.35
+}
+.special-notices .sn-arrivals strong {font-size:15px; font-variant-numeric:tabular-nums}
+.special-notices .sn-arrivals span {font-size:13px; font-weight:550}
+.special-notices .sn-arrivals [aria-pressed=true] {
+  background:var(--sn-hi); color:#052c27; border-color:var(--sn-hi); box-shadow:inset 0 -4px #33b6a2
+}
+@container (max-width:490px) {
+  .special-notices .sn-arrivals > div {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:262px) {
+  .special-notices .sn-arrivals > div {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

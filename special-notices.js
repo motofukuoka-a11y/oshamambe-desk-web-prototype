@@ -133,15 +133,30 @@
     const fullLabel = selection?.length > 12 ? '<small class="sn-full">'+escape(selection)+'</small>' : '';
     return `<label class="sn-field"><span>${escape(title)}</span><select data-sn="${field}"><option value="">${escape(hint)}</option>${options.join('')}</select>${fullLabel}</label>`;
   }
+  function onboard(c, current) {
+    const rows = c.arrivals || [];
+    const groups = [['長万部発', c.trains.map(t => [t.id, t.label])]];
+    let arrivals = '';
+    if (rows.length) {
+      groups.unshift(['長万部着（終着）', rows.map(t => [t.id, t.label])]);
+      const choices = rows.map(({id, label}) => {
+        const [when, from] = label.split('　');
+        const origin = from?.split(' ')[0] || '';
+        return `<button type="button" data-sn-arrival="${escape(id)}" aria-pressed="${current === id}"
+                    aria-label="${escape(label)}"><strong>${escape(when)}</strong><span>${escape(origin)}</span></button>`;
+      }).join('');
+      arrivals = `<fieldset class="sn-arrivals"><legend>長万部着の普通列車</legend>
+        <div>${choices}</div></fieldset>`;
+    }
+    return arrivals + select('aboard','列車一覧（長万部着・長万部発）',groups,current,'時刻・列車を選択',true);
+  }
   function fields(c, f) {
     const trainSelect = (name, title, value, used=[]) => select(name, title,
       c.trains.map(t => [t.id, t.label, used.includes(t.id)]), value, '発時刻・行き先・列車を選択');
     const station = (key, title, hint) => select(key,title,c.stations.map(s => [s,s+'駅付近']),f[key],hint);
     if (f.kind === 'lost') {
-      const groups = [['長万部発', c.trains.map(t => [t.id, t.label])]];
-      if (c.arrivals?.length) groups.push(['長万部着（終着）', c.arrivals.map(t => [t.id, t.label])]);
       return select('place', 'お忘れ物のあった場所', [['train','列車内'],...numbered(c.places)], f.place)
-        + (f.place === 'train' ? select('aboard','列車',groups,f.aboard,'発車・到着時刻と列車を選択',true) : '')
+        + (f.place === 'train' ? onboard(c, f.aboard) : '')
         + select('item', 'お忘れ物の種類', numbered(c.items), f.item);
     }
     let html = '';
@@ -256,10 +271,23 @@
       pending = false;
       changed();
       render(focus);
+      if (key === 'place' && form.place === 'train')
+        host.querySelector('.sn-arrivals')?.scrollIntoView({block:'nearest', behavior:'instant'});
     }
     async function click(event) {
       const button = event.target.closest('button');
       if (!button || stale()) return;
+      if (button.hasAttribute('data-sn-arrival')) {
+        const id = button.dataset.snArrival;
+        if (form.kind !== 'lost' || form.place !== 'train' ||
+            !catalog.arrivals?.some(t => t.id === id) || form.aboard === id) return;
+        // The quick choice and the list share one value and one playback guard.
+        const roster = host.querySelector('[data-sn="aboard"]');
+        roster.value = id;
+        roster.dispatchEvent(new Event('change', {bubbles:true}));
+        host.querySelector('[data-sn-arrival][aria-pressed="true"]')?.focus({preventScroll:true});
+        return;
+      }
       const action = button.dataset.snAction;
       if (action === 'reset' || button.hasAttribute('data-sn-remove')) {
         if (action === 'reset') form = draft(form.kind);
