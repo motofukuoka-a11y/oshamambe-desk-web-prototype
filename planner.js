@@ -2,6 +2,16 @@
 // Build each plan afresh so a changed platform can never reuse another plan.
 const indices = new WeakMap();
 export const arrivalApologyMinutes = 10;
+// Delay settings are always total minutes. Share the spoken duration
+// across the gate, repeat, platform and pre-gate announcements.
+export const maxDelayMinutes = 120;
+export function delayDuration(minutes) {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return (hours ? hours + '時間' : '') + (rest || !hours ? rest + '分' : '');
+}
+export function gateDelayText(minutes, reason) {
+  return (reason ? '列車は、' + reason : '列車は現在') + delayDuration(minutes) + 'ほど遅れて運転しております。';
+}
 export const languages = Object.freeze({ja:'日本語',en:'英語',zh:'中国語',fr:'フランス語',ko:'韓国語',vi:'ベトナム語'});
 // The free library may contain an Indonesian recording. Timetable and
 // transfer plans still require one of the six registered service voices.
@@ -137,7 +147,8 @@ function platform(train, config) {
 
 export function availableDelays(catalog, reason = '') {
   if (reason !== '' && !catalog.reasons.includes(reason)) return [];
-  return Object.keys(catalog.notices[reason]).map(Number).sort((a, b) => a - b);
+  return Object.keys(catalog.notices?.[reason] ?? {}).map(Number)
+    .filter(n => Number.isInteger(n) && n > 0 && n <= maxDelayMinutes).sort((a,b) => a - b);
 }
 
 export function connectionDirection(from, to, arriving = from.platform, departing = to.platform) {
@@ -184,7 +195,7 @@ function platformDelayPlan(catalog, train, location, minutes, reason, lang, opti
     add('train-' + train.id, en ? `The ${departure} Limited Express Hokuto No. ${train.num} is bound for ${destination}.`
       : `${h}時${m}分発、${train.dest}行き特急北斗${train.num}号は、`);
     if (!en && reason) add('reason-' + reason, reason + '、', 20);
-    add('delay-' + minutes, en ? english[0] : minutes + '分ほど遅れまして、', en ? 90 : 20);
+    add('delay-' + minutes, en ? english[0] : delayDuration(minutes) + 'ほど遅れまして、', en ? 90 : 20);
     if (en && reason) add('reason-' + reason, english[1]);
     if (options.passed) add('travel-1', en ? 'The train has passed the previous station and is on its way here.'
       : 'お隣駅を通過し、当駅へ向かっております。', en ? 90 : 20);
@@ -225,7 +236,8 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
   const reason = local.reason ?? '';
   lang ??= local.lang ?? 'ja';
   if (!validLanguage(lang)) throw Error('放送言語を確認してください。');
-  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 999) throw Error('遅れ時分を確認してください。');
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > (train.terminal ? 999 : maxDelayMinutes))
+    throw Error('遅れ時分を確認してください。');
   if (kind === 'direction') return directionPlan(catalog, train, location, lang);
   if (kind === 'platformDelay')
     return platformDelayPlan(catalog, train, location, minutes, reason, lang, local.platformDelay);
@@ -275,6 +287,8 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
         if (!notice?.[language]?.length) {
           throw Error('この遅れ理由と時分の音声は未登録です。時分または理由を選び直してください。');
         }
+        if (!en && notice.ja.map(id=>clips.get(id)?.text).join('') !== gateDelayText(minutes,reason))
+          throw Error('改札開始の遅れ理由・時分が設定と一致しません。画面を再読み込みしてください。');
         const [lead, end] = service.stem[language];
         codes = [lead, ...notice[language], end];
         delayJoin = !en;

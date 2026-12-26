@@ -1,4 +1,4 @@
-import {availableDelays, languages, validLanguage} from './planner.js?v=20261216-six-1-r13';
+import {availableDelays, delayDuration, maxDelayMinutes, languages, validLanguage} from './planner.js?v=20261216-six-1-r15';
 
 export const gateWaitTitle='改札お待ちください放送';
 const endings={wait:'改札開始までお待ちください',resume:'運転再開時に放送でご案内'};
@@ -6,9 +6,6 @@ const missing='改札前の音声が未登録です。画面を再読み込み�
 
 function options(c){
   return c.gateWait??{mode:'delay',ending:'wait'};
-}
-function minutesLabel(n){
-  return n===60?'1時間':n===79?'1時間19分':n+'分';
 }
 
 // The gate is not yet open. Never use a boarding or transfer announcement
@@ -37,7 +34,7 @@ export function gateWaitPlan(catalog,train,c){
     train:h+'時'+m+'分発、'+(train.route_prefix||'')+train.dest+'行き'+title+'は、',
     reason:reason+'、',
     status:stopped?'只今、'+station+'駅にて運転を見合わせております。':
-      '只今'+minutesLabel(c.delay)+'ほど遅れて運転しております。',
+      '只今'+delayDuration(c.delay)+'ほど遅れて運転しております。',
     wait:'改札開始までしばらくお待ちください。',
     resume:'運転が再開しましたら放送にてご案内いたしますので、それまでしばらくお待ちください。'
   };
@@ -89,7 +86,7 @@ export function makeGateWait({catalog,assets,icon=()=>'',btn,opt,esc,modal,close
     const settings=options(c),stopped=settings.mode==='stop';
     const ready=stopped||c.delay>0;
     const reason=stopped?settings.reason:c.reason;
-    const state=stopped?settings.station+'駅で運転見合わせ':minutesLabel(c.delay)+'遅れ';
+    const state=stopped?settings.station+'駅で運転見合わせ':delayDuration(c.delay)+'遅れ';
     const actions=[['script','原稿','text','plain'],['preview','試聴','phones',''],['play','放送','play','play']];
     return `<div class="action gateWait" data-stage="gateWait">
       <div class="gwTitle"><strong>${icon('hourglass')}${gateWaitTitle}</strong><small>随時</small>
@@ -111,7 +108,7 @@ export function makeGateWait({catalog,assets,icon=()=>'',btn,opt,esc,modal,close
           <label>運行状況<select id="gwMode" autocomplete="off">
             ${opt('delay','遅れて運転',settings.mode)}${opt('stop','運転見合わせ',settings.mode)}
           </select></label>
-          <label>遅れ（分）<input id="gwDelay" type="number" step="1" min="1" max="79" inputmode="numeric" required autocomplete="off" value="${c.delay||''}" aria-describedby="gwRange"></label>
+          <label>遅れ（分）<input id="gwDelay" type="number" step="1" min="1" max="${maxDelayMinutes}" inputmode="numeric" required autocomplete="off" value="${c.delay||''}" aria-describedby="gwRange"></label>
           <label>見合わせ駅<select id="gwStation" autocomplete="off" required>
             ${opt('','駅を選択',settings.station||'')}${catalog.gateWait.stations.map(n=>opt(n,n+'駅',settings.station)).join('')}
           </select></label>

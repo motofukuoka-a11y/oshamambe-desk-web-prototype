@@ -1,4 +1,4 @@
-import {validLanguage,addLanguages,delayKeys,connectionVoice} from './planner.js?v=20261216-six-1-r13';
+import {validLanguage,addLanguages,delayKeys,gateDelayText,maxDelayMinutes,connectionVoice} from './planner.js?v=20261216-six-1-r15';
 
 // A route belongs to a single originating train and, for a transfer, one
 // outbound train. Neither the selected tab nor the arrival checkboxes own it.
@@ -28,7 +28,7 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
     // exact minute and cause recordings, in the same order.
     const start=original.ja.map(id=>scripts.get(id));
     const text='現在列車は、'+start.join('').replace(/^列車は(?:現在|、)/,'');
-    if(start.some(t=>!t)||notice.ja.map(r=>r?.text).join('')!==text||
+    if(start.some(t=>!t)||start.join('')!==gateDelayText(minutes,reason)||notice.ja.map(r=>r?.text).join('')!==text||
        (start.length===2&&(notice.ja[1]?.id!==original.ja[1]||notice.ja[1]?.text!==start[1]))||
        notice.en.some((record,i)=>
         record?.id!==original.en[i]||record.text!==scripts.get(record.id)))
@@ -55,7 +55,7 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
     if(!start||pair?.ja?.text!==ja||pair?.en?.text!==en)
       throw Error('繰り返し原稿の列車または乗り場番号が設定と一致しません。画面を再読み込みしてください。');
     const minutes=r.target?0:c[to.id].delay;
-    if(!Number.isInteger(minutes)||minutes<0||minutes>999)throw Error('遅れ時分を確認してください。');
+    if(!Number.isInteger(minutes)||minutes<0||minutes>maxDelayMinutes)throw Error('遅れ時分を確認してください。');
     const notice=minutes?delayNotice(minutes,c[to.id].reason??''):null;
     const tracks=[],paragraphs=[];
     for(const lang of language.split('-').filter(code=>code==='ja'||code==='en')){

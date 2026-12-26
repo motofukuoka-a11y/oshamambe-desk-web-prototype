@@ -313,7 +313,66 @@
     58,
     59,
     60,
-    79
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120
   ],
   "clips": {
     "ja": {
@@ -342,8 +401,8 @@
         "id": "b2b2b22734bed4cb"
       },
       "website": {
-        "text": "詳しくは、JR北海道のホームページをご確認ください。",
-        "id": "1179bbb82ffe6d76"
+        "id": "9a24e62f7177179c",
+        "text": "詳しくは、JR北海道のホームページをご確認ください。"
       },
       "sorryCancel": {
         "text": "本日は列車の運休により、ご迷惑をおかけしておりますことをお詫び申し上げます。",
@@ -1068,6 +1127,242 @@
       "delay.79": {
         "text": "現在、1時間19分遅れで運転しておりますので、",
         "id": "9703c18b5a5e2717"
+      },
+      "delay.61": {
+        "id": "13d8378923802c4a",
+        "text": "現在、1時間1分遅れで運転しておりますので、"
+      },
+      "delay.62": {
+        "id": "e475a5fec829c691",
+        "text": "現在、1時間2分遅れで運転しておりますので、"
+      },
+      "delay.63": {
+        "id": "9e5ccbdf6ccfbcbe",
+        "text": "現在、1時間3分遅れで運転しておりますので、"
+      },
+      "delay.64": {
+        "id": "ba3a16ebd4f720d2",
+        "text": "現在、1時間4分遅れで運転しておりますので、"
+      },
+      "delay.65": {
+        "id": "d4018af82eeffcfe",
+        "text": "現在、1時間5分遅れで運転しておりますので、"
+      },
+      "delay.66": {
+        "id": "44e2ef1440e3f336",
+        "text": "現在、1時間6分遅れで運転しておりますので、"
+      },
+      "delay.67": {
+        "id": "00d946a658649346",
+        "text": "現在、1時間7分遅れで運転しておりますので、"
+      },
+      "delay.68": {
+        "id": "b9aec714a408af16",
+        "text": "現在、1時間8分遅れで運転しておりますので、"
+      },
+      "delay.69": {
+        "id": "3c1607712c324b11",
+        "text": "現在、1時間9分遅れで運転しておりますので、"
+      },
+      "delay.70": {
+        "id": "92b8729c08b69fad",
+        "text": "現在、1時間10分遅れで運転しておりますので、"
+      },
+      "delay.71": {
+        "id": "ca60ff463e92e70e",
+        "text": "現在、1時間11分遅れで運転しておりますので、"
+      },
+      "delay.72": {
+        "id": "aae7ec17f795517b",
+        "text": "現在、1時間12分遅れで運転しておりますので、"
+      },
+      "delay.73": {
+        "id": "317b096971902cc7",
+        "text": "現在、1時間13分遅れで運転しておりますので、"
+      },
+      "delay.74": {
+        "id": "887c365f23372a43",
+        "text": "現在、1時間14分遅れで運転しておりますので、"
+      },
+      "delay.75": {
+        "id": "3937f060fbe06af7",
+        "text": "現在、1時間15分遅れで運転しておりますので、"
+      },
+      "delay.76": {
+        "id": "fbc2c5666941e925",
+        "text": "現在、1時間16分遅れで運転しておりますので、"
+      },
+      "delay.77": {
+        "id": "930df64a9e059aa2",
+        "text": "現在、1時間17分遅れで運転しておりますので、"
+      },
+      "delay.78": {
+        "id": "bbf39283c9bc144a",
+        "text": "現在、1時間18分遅れで運転しておりますので、"
+      },
+      "delay.80": {
+        "id": "193af87f2b91b8d0",
+        "text": "現在、1時間20分遅れで運転しておりますので、"
+      },
+      "delay.81": {
+        "id": "771de295dd92eef8",
+        "text": "現在、1時間21分遅れで運転しておりますので、"
+      },
+      "delay.82": {
+        "id": "5871686a677f2205",
+        "text": "現在、1時間22分遅れで運転しておりますので、"
+      },
+      "delay.83": {
+        "id": "9a3ef659da538c5a",
+        "text": "現在、1時間23分遅れで運転しておりますので、"
+      },
+      "delay.84": {
+        "id": "ca8dd0ce569f45fe",
+        "text": "現在、1時間24分遅れで運転しておりますので、"
+      },
+      "delay.85": {
+        "id": "e036e3f288f06ac9",
+        "text": "現在、1時間25分遅れで運転しておりますので、"
+      },
+      "delay.86": {
+        "id": "b9723f9475677726",
+        "text": "現在、1時間26分遅れで運転しておりますので、"
+      },
+      "delay.87": {
+        "id": "563077787d32f832",
+        "text": "現在、1時間27分遅れで運転しておりますので、"
+      },
+      "delay.88": {
+        "id": "96a77b4fd87b52a9",
+        "text": "現在、1時間28分遅れで運転しておりますので、"
+      },
+      "delay.89": {
+        "id": "0ea56e9298b60cff",
+        "text": "現在、1時間29分遅れで運転しておりますので、"
+      },
+      "delay.90": {
+        "id": "3ae6ac27ff51c824",
+        "text": "現在、1時間30分遅れで運転しておりますので、"
+      },
+      "delay.91": {
+        "id": "bd1c65f3a4174bf8",
+        "text": "現在、1時間31分遅れで運転しておりますので、"
+      },
+      "delay.92": {
+        "id": "6f0fdef20260de1e",
+        "text": "現在、1時間32分遅れで運転しておりますので、"
+      },
+      "delay.93": {
+        "id": "30e54c8b38514157",
+        "text": "現在、1時間33分遅れで運転しておりますので、"
+      },
+      "delay.94": {
+        "id": "02e7f312dd931454",
+        "text": "現在、1時間34分遅れで運転しておりますので、"
+      },
+      "delay.95": {
+        "id": "35b1f9e7bcc80576",
+        "text": "現在、1時間35分遅れで運転しておりますので、"
+      },
+      "delay.96": {
+        "id": "8c0695dad987d0e6",
+        "text": "現在、1時間36分遅れで運転しておりますので、"
+      },
+      "delay.97": {
+        "id": "440400349b532d98",
+        "text": "現在、1時間37分遅れで運転しておりますので、"
+      },
+      "delay.98": {
+        "id": "d376ccfeba966422",
+        "text": "現在、1時間38分遅れで運転しておりますので、"
+      },
+      "delay.99": {
+        "id": "3465a03b60842fc5",
+        "text": "現在、1時間39分遅れで運転しておりますので、"
+      },
+      "delay.100": {
+        "id": "0142ea458aff8e04",
+        "text": "現在、1時間40分遅れで運転しておりますので、"
+      },
+      "delay.101": {
+        "id": "1c39c41585ed0ce4",
+        "text": "現在、1時間41分遅れで運転しておりますので、"
+      },
+      "delay.102": {
+        "id": "6b9990ae888be664",
+        "text": "現在、1時間42分遅れで運転しておりますので、"
+      },
+      "delay.103": {
+        "id": "ec01ac1e1b48d241",
+        "text": "現在、1時間43分遅れで運転しておりますので、"
+      },
+      "delay.104": {
+        "id": "d3e68f1a40315e8c",
+        "text": "現在、1時間44分遅れで運転しておりますので、"
+      },
+      "delay.105": {
+        "id": "e476871ce986db40",
+        "text": "現在、1時間45分遅れで運転しておりますので、"
+      },
+      "delay.106": {
+        "id": "9d297ae0c7439ddd",
+        "text": "現在、1時間46分遅れで運転しておりますので、"
+      },
+      "delay.107": {
+        "id": "da2e8585a0c12151",
+        "text": "現在、1時間47分遅れで運転しておりますので、"
+      },
+      "delay.108": {
+        "id": "83d7c388d0964f12",
+        "text": "現在、1時間48分遅れで運転しておりますので、"
+      },
+      "delay.109": {
+        "id": "aa86674c0f22ffd9",
+        "text": "現在、1時間49分遅れで運転しておりますので、"
+      },
+      "delay.110": {
+        "id": "d9bbdf9c476e00b0",
+        "text": "現在、1時間50分遅れで運転しておりますので、"
+      },
+      "delay.111": {
+        "id": "09dcdd770a4bd768",
+        "text": "現在、1時間51分遅れで運転しておりますので、"
+      },
+      "delay.112": {
+        "id": "edbe544aad65274d",
+        "text": "現在、1時間52分遅れで運転しておりますので、"
+      },
+      "delay.113": {
+        "id": "ce937bb5a35b55a2",
+        "text": "現在、1時間53分遅れで運転しておりますので、"
+      },
+      "delay.114": {
+        "id": "2eab020d20b02fa4",
+        "text": "現在、1時間54分遅れで運転しておりますので、"
+      },
+      "delay.115": {
+        "id": "0a0814465f7cc035",
+        "text": "現在、1時間55分遅れで運転しておりますので、"
+      },
+      "delay.116": {
+        "id": "a86173a054c215bc",
+        "text": "現在、1時間56分遅れで運転しておりますので、"
+      },
+      "delay.117": {
+        "id": "f16ff37ee55d2313",
+        "text": "現在、1時間57分遅れで運転しておりますので、"
+      },
+      "delay.118": {
+        "id": "26138f9f56c97eb5",
+        "text": "現在、1時間58分遅れで運転しておりますので、"
+      },
+      "delay.119": {
+        "id": "319311bd0805dd9b",
+        "text": "現在、1時間59分遅れで運転しておりますので、"
+      },
+      "delay.120": {
+        "id": "ab226a7e2a931ad8",
+        "text": "現在、2時間遅れで運転しておりますので、"
       }
     },
     "en": {
@@ -1822,6 +2117,242 @@
       "delay.79": {
         "text": "This train is running approximately one hour and 19 minutes late.",
         "id": "f3eb0effef367422"
+      },
+      "delay.61": {
+        "id": "d486696855c32482",
+        "text": "This train is running approximately one hour and 1 minute late."
+      },
+      "delay.62": {
+        "id": "46dcebcc1ea162c3",
+        "text": "This train is running approximately one hour and 2 minutes late."
+      },
+      "delay.63": {
+        "id": "fb82b1fd193a5c81",
+        "text": "This train is running approximately one hour and 3 minutes late."
+      },
+      "delay.64": {
+        "id": "1c7b09eda10dbd3d",
+        "text": "This train is running approximately one hour and 4 minutes late."
+      },
+      "delay.65": {
+        "id": "edd871a45d02c664",
+        "text": "This train is running approximately one hour and 5 minutes late."
+      },
+      "delay.66": {
+        "id": "6eb85fa4a9a6bbe0",
+        "text": "This train is running approximately one hour and 6 minutes late."
+      },
+      "delay.67": {
+        "id": "78218bbe5e11ab0a",
+        "text": "This train is running approximately one hour and 7 minutes late."
+      },
+      "delay.68": {
+        "id": "8edc53cb75921551",
+        "text": "This train is running approximately one hour and 8 minutes late."
+      },
+      "delay.69": {
+        "id": "ab0e0058e722dc5f",
+        "text": "This train is running approximately one hour and 9 minutes late."
+      },
+      "delay.70": {
+        "id": "23d7a8d57228fa75",
+        "text": "This train is running approximately one hour and 10 minutes late."
+      },
+      "delay.71": {
+        "id": "fc511f86b71a2181",
+        "text": "This train is running approximately one hour and 11 minutes late."
+      },
+      "delay.72": {
+        "id": "42c8cb812cace1a5",
+        "text": "This train is running approximately one hour and 12 minutes late."
+      },
+      "delay.73": {
+        "id": "56eb75d335246ab6",
+        "text": "This train is running approximately one hour and 13 minutes late."
+      },
+      "delay.74": {
+        "id": "d37aedf74ddbc31f",
+        "text": "This train is running approximately one hour and 14 minutes late."
+      },
+      "delay.75": {
+        "id": "017eb19d06387f19",
+        "text": "This train is running approximately one hour and 15 minutes late."
+      },
+      "delay.76": {
+        "id": "56b449bb629ab668",
+        "text": "This train is running approximately one hour and 16 minutes late."
+      },
+      "delay.77": {
+        "id": "50bc5b245f6ccffa",
+        "text": "This train is running approximately one hour and 17 minutes late."
+      },
+      "delay.78": {
+        "id": "92de28cbedc453f8",
+        "text": "This train is running approximately one hour and 18 minutes late."
+      },
+      "delay.80": {
+        "id": "cfde134771b2defa",
+        "text": "This train is running approximately one hour and 20 minutes late."
+      },
+      "delay.81": {
+        "id": "07198573ff5f059b",
+        "text": "This train is running approximately one hour and 21 minutes late."
+      },
+      "delay.82": {
+        "id": "d9b0a15dd1af0b1f",
+        "text": "This train is running approximately one hour and 22 minutes late."
+      },
+      "delay.83": {
+        "id": "2b31b37f977c0cb9",
+        "text": "This train is running approximately one hour and 23 minutes late."
+      },
+      "delay.84": {
+        "id": "76c653251fd6e434",
+        "text": "This train is running approximately one hour and 24 minutes late."
+      },
+      "delay.85": {
+        "id": "d8911ae69759b728",
+        "text": "This train is running approximately one hour and 25 minutes late."
+      },
+      "delay.86": {
+        "id": "477f221179d4bad6",
+        "text": "This train is running approximately one hour and 26 minutes late."
+      },
+      "delay.87": {
+        "id": "f1ce2054a108728d",
+        "text": "This train is running approximately one hour and 27 minutes late."
+      },
+      "delay.88": {
+        "id": "53a44da9290ee788",
+        "text": "This train is running approximately one hour and 28 minutes late."
+      },
+      "delay.89": {
+        "id": "5d4f818a9302b563",
+        "text": "This train is running approximately one hour and 29 minutes late."
+      },
+      "delay.90": {
+        "id": "9c2688d5aae6e1c7",
+        "text": "This train is running approximately one hour and 30 minutes late."
+      },
+      "delay.91": {
+        "id": "6e7e62ebdf5cfaf6",
+        "text": "This train is running approximately one hour and 31 minutes late."
+      },
+      "delay.92": {
+        "id": "03499302e15aa3f7",
+        "text": "This train is running approximately one hour and 32 minutes late."
+      },
+      "delay.93": {
+        "id": "014871f7ae1a5132",
+        "text": "This train is running approximately one hour and 33 minutes late."
+      },
+      "delay.94": {
+        "id": "91232196ef3a61ae",
+        "text": "This train is running approximately one hour and 34 minutes late."
+      },
+      "delay.95": {
+        "id": "d82aa7016b46a59a",
+        "text": "This train is running approximately one hour and 35 minutes late."
+      },
+      "delay.96": {
+        "id": "e667fdedddb10c35",
+        "text": "This train is running approximately one hour and 36 minutes late."
+      },
+      "delay.97": {
+        "id": "2e2988c1010278cc",
+        "text": "This train is running approximately one hour and 37 minutes late."
+      },
+      "delay.98": {
+        "id": "a5c6cb0ecc05ba1a",
+        "text": "This train is running approximately one hour and 38 minutes late."
+      },
+      "delay.99": {
+        "id": "e240063d85c9401d",
+        "text": "This train is running approximately one hour and 39 minutes late."
+      },
+      "delay.100": {
+        "id": "980db91578acbb97",
+        "text": "This train is running approximately one hour and 40 minutes late."
+      },
+      "delay.101": {
+        "id": "d477e898e9458355",
+        "text": "This train is running approximately one hour and 41 minutes late."
+      },
+      "delay.102": {
+        "id": "6a895e4f74d43955",
+        "text": "This train is running approximately one hour and 42 minutes late."
+      },
+      "delay.103": {
+        "id": "c904ba369a43fabd",
+        "text": "This train is running approximately one hour and 43 minutes late."
+      },
+      "delay.104": {
+        "id": "2c683f79f0dd4573",
+        "text": "This train is running approximately one hour and 44 minutes late."
+      },
+      "delay.105": {
+        "id": "22806d481a85c03e",
+        "text": "This train is running approximately one hour and 45 minutes late."
+      },
+      "delay.106": {
+        "id": "e881b52163eb11df",
+        "text": "This train is running approximately one hour and 46 minutes late."
+      },
+      "delay.107": {
+        "id": "fe39aa649028e4d1",
+        "text": "This train is running approximately one hour and 47 minutes late."
+      },
+      "delay.108": {
+        "id": "e3b7731b16ff7c48",
+        "text": "This train is running approximately one hour and 48 minutes late."
+      },
+      "delay.109": {
+        "id": "6681b9eb4c84baf3",
+        "text": "This train is running approximately one hour and 49 minutes late."
+      },
+      "delay.110": {
+        "id": "5f27f05318086491",
+        "text": "This train is running approximately one hour and 50 minutes late."
+      },
+      "delay.111": {
+        "id": "d4eb7f9f4cd72703",
+        "text": "This train is running approximately one hour and 51 minutes late."
+      },
+      "delay.112": {
+        "id": "66c558b9559d1a61",
+        "text": "This train is running approximately one hour and 52 minutes late."
+      },
+      "delay.113": {
+        "id": "ac2589b88db9ec49",
+        "text": "This train is running approximately one hour and 53 minutes late."
+      },
+      "delay.114": {
+        "id": "d18c8fad5ef03b7f",
+        "text": "This train is running approximately one hour and 54 minutes late."
+      },
+      "delay.115": {
+        "id": "231260456af726e4",
+        "text": "This train is running approximately one hour and 55 minutes late."
+      },
+      "delay.116": {
+        "id": "953b6620744a9a7d",
+        "text": "This train is running approximately one hour and 56 minutes late."
+      },
+      "delay.117": {
+        "id": "564000f530c8dc53",
+        "text": "This train is running approximately one hour and 57 minutes late."
+      },
+      "delay.118": {
+        "id": "e1ddffe54ac5127a",
+        "text": "This train is running approximately one hour and 58 minutes late."
+      },
+      "delay.119": {
+        "id": "2af4724cedff0cda",
+        "text": "This train is running approximately one hour and 59 minutes late."
+      },
+      "delay.120": {
+        "id": "e0406bffdd90b8ad",
+        "text": "This train is running approximately 2 hours late."
       }
     },
     "zh": {
@@ -2570,12 +3101,248 @@
         "id": "775b5c4f8d76710d"
       },
       "delay.60": {
-        "text": "本次列车晚点约60分钟。",
-        "id": "d93eafbe54942e45"
+        "id": "982352efce233a4c",
+        "text": "本次列车晚点约一小时。"
       },
       "delay.79": {
-        "text": "本次列车晚点约79分钟。",
-        "id": "0a1a3a90bb9acee2"
+        "id": "450bb81ca7166a99",
+        "text": "本次列车晚点约一小时19分钟。"
+      },
+      "delay.61": {
+        "id": "cbec465e88d8f54f",
+        "text": "本次列车晚点约一小时1分钟。"
+      },
+      "delay.62": {
+        "id": "4b681d56edf9aadc",
+        "text": "本次列车晚点约一小时2分钟。"
+      },
+      "delay.63": {
+        "id": "1652979bdfb96b6c",
+        "text": "本次列车晚点约一小时3分钟。"
+      },
+      "delay.64": {
+        "id": "4474c4226230fc45",
+        "text": "本次列车晚点约一小时4分钟。"
+      },
+      "delay.65": {
+        "id": "2eb4ffa1b77f541c",
+        "text": "本次列车晚点约一小时5分钟。"
+      },
+      "delay.66": {
+        "id": "30e23742709766e7",
+        "text": "本次列车晚点约一小时6分钟。"
+      },
+      "delay.67": {
+        "id": "370b6ed08c41a1f7",
+        "text": "本次列车晚点约一小时7分钟。"
+      },
+      "delay.68": {
+        "id": "3b996fc2710f02be",
+        "text": "本次列车晚点约一小时8分钟。"
+      },
+      "delay.69": {
+        "id": "09fe6b2062b64739",
+        "text": "本次列车晚点约一小时9分钟。"
+      },
+      "delay.70": {
+        "id": "5c0f305a5037c66c",
+        "text": "本次列车晚点约一小时10分钟。"
+      },
+      "delay.71": {
+        "id": "7fc61bfcec69858d",
+        "text": "本次列车晚点约一小时11分钟。"
+      },
+      "delay.72": {
+        "id": "5979ccbc3b0e96de",
+        "text": "本次列车晚点约一小时12分钟。"
+      },
+      "delay.73": {
+        "id": "d04d83afafcc4895",
+        "text": "本次列车晚点约一小时13分钟。"
+      },
+      "delay.74": {
+        "id": "14e5ea6f0b318158",
+        "text": "本次列车晚点约一小时14分钟。"
+      },
+      "delay.75": {
+        "id": "1715784bc7a1dbec",
+        "text": "本次列车晚点约一小时15分钟。"
+      },
+      "delay.76": {
+        "id": "ede579e5ef9f2217",
+        "text": "本次列车晚点约一小时16分钟。"
+      },
+      "delay.77": {
+        "id": "143e764f6da27b4b",
+        "text": "本次列车晚点约一小时17分钟。"
+      },
+      "delay.78": {
+        "id": "49d29a1b686be31b",
+        "text": "本次列车晚点约一小时18分钟。"
+      },
+      "delay.80": {
+        "id": "4fd1ca75fd1d9eeb",
+        "text": "本次列车晚点约一小时20分钟。"
+      },
+      "delay.81": {
+        "id": "bd6954bf74920ae4",
+        "text": "本次列车晚点约一小时21分钟。"
+      },
+      "delay.82": {
+        "id": "ff7267e0e04230fb",
+        "text": "本次列车晚点约一小时22分钟。"
+      },
+      "delay.83": {
+        "id": "0c4b20a4757a3c4d",
+        "text": "本次列车晚点约一小时23分钟。"
+      },
+      "delay.84": {
+        "id": "ddeb60033f9c7dbb",
+        "text": "本次列车晚点约一小时24分钟。"
+      },
+      "delay.85": {
+        "id": "783d1edf09c61680",
+        "text": "本次列车晚点约一小时25分钟。"
+      },
+      "delay.86": {
+        "id": "6d84e206c7c30bd9",
+        "text": "本次列车晚点约一小时26分钟。"
+      },
+      "delay.87": {
+        "id": "8b6cb4e3c2ee248e",
+        "text": "本次列车晚点约一小时27分钟。"
+      },
+      "delay.88": {
+        "id": "467a6b7d24c3eef5",
+        "text": "本次列车晚点约一小时28分钟。"
+      },
+      "delay.89": {
+        "id": "0059bef2f790ba23",
+        "text": "本次列车晚点约一小时29分钟。"
+      },
+      "delay.90": {
+        "id": "87acb313e91e774d",
+        "text": "本次列车晚点约一小时30分钟。"
+      },
+      "delay.91": {
+        "id": "5f286e56ce142d35",
+        "text": "本次列车晚点约一小时31分钟。"
+      },
+      "delay.92": {
+        "id": "2fd51756408f89f6",
+        "text": "本次列车晚点约一小时32分钟。"
+      },
+      "delay.93": {
+        "id": "3fe5f38807ac9fe6",
+        "text": "本次列车晚点约一小时33分钟。"
+      },
+      "delay.94": {
+        "id": "16a96cc538c209d0",
+        "text": "本次列车晚点约一小时34分钟。"
+      },
+      "delay.95": {
+        "id": "e0cabc9834b77730",
+        "text": "本次列车晚点约一小时35分钟。"
+      },
+      "delay.96": {
+        "id": "6cebf65b0376ec2d",
+        "text": "本次列车晚点约一小时36分钟。"
+      },
+      "delay.97": {
+        "id": "93c0941281da9881",
+        "text": "本次列车晚点约一小时37分钟。"
+      },
+      "delay.98": {
+        "id": "4853e96b56cc9355",
+        "text": "本次列车晚点约一小时38分钟。"
+      },
+      "delay.99": {
+        "id": "6a9fbf96f8006700",
+        "text": "本次列车晚点约一小时39分钟。"
+      },
+      "delay.100": {
+        "id": "358eaf23faa11bdf",
+        "text": "本次列车晚点约一小时40分钟。"
+      },
+      "delay.101": {
+        "id": "35ade9b7c988ef36",
+        "text": "本次列车晚点约一小时41分钟。"
+      },
+      "delay.102": {
+        "id": "e87a5ee935517acd",
+        "text": "本次列车晚点约一小时42分钟。"
+      },
+      "delay.103": {
+        "id": "d3169fd49fab506c",
+        "text": "本次列车晚点约一小时43分钟。"
+      },
+      "delay.104": {
+        "id": "ed7eed3e177eca61",
+        "text": "本次列车晚点约一小时44分钟。"
+      },
+      "delay.105": {
+        "id": "7951f229041d4eb5",
+        "text": "本次列车晚点约一小时45分钟。"
+      },
+      "delay.106": {
+        "id": "5f702f9d229a8663",
+        "text": "本次列车晚点约一小时46分钟。"
+      },
+      "delay.107": {
+        "id": "77412f9ff6929ffa",
+        "text": "本次列车晚点约一小时47分钟。"
+      },
+      "delay.108": {
+        "id": "73e3a429fe5a0997",
+        "text": "本次列车晚点约一小时48分钟。"
+      },
+      "delay.109": {
+        "id": "98c8afb0c9983c10",
+        "text": "本次列车晚点约一小时49分钟。"
+      },
+      "delay.110": {
+        "id": "6bf2e678b1266d23",
+        "text": "本次列车晚点约一小时50分钟。"
+      },
+      "delay.111": {
+        "id": "990d08b39ba4627a",
+        "text": "本次列车晚点约一小时51分钟。"
+      },
+      "delay.112": {
+        "id": "ccfa9d38295fff50",
+        "text": "本次列车晚点约一小时52分钟。"
+      },
+      "delay.113": {
+        "id": "b75c431739b311a6",
+        "text": "本次列车晚点约一小时53分钟。"
+      },
+      "delay.114": {
+        "id": "966385adfda2ce97",
+        "text": "本次列车晚点约一小时54分钟。"
+      },
+      "delay.115": {
+        "id": "cbe6afb025687395",
+        "text": "本次列车晚点约一小时55分钟。"
+      },
+      "delay.116": {
+        "id": "cf8bf6e5933a2952",
+        "text": "本次列车晚点约一小时56分钟。"
+      },
+      "delay.117": {
+        "id": "55f98341f4cafe2e",
+        "text": "本次列车晚点约一小时57分钟。"
+      },
+      "delay.118": {
+        "id": "adfe0374858141f5",
+        "text": "本次列车晚点约一小时58分钟。"
+      },
+      "delay.119": {
+        "id": "d928782527fdfe58",
+        "text": "本次列车晚点约一小时59分钟。"
+      },
+      "delay.120": {
+        "id": "dc817b5214998e61",
+        "text": "本次列车晚点约两小时。"
       }
     },
     "fr": {
@@ -3330,6 +4097,242 @@
       "delay.79": {
         "text": "Ce train a environ une heure et dix-neuf minutes de retard.",
         "id": "a92fb33c1c8b8c7e"
+      },
+      "delay.61": {
+        "id": "3b0dcb6bd6ad0072",
+        "text": "Ce train a environ une heure et une minute de retard."
+      },
+      "delay.62": {
+        "id": "761ad3dfb2795cab",
+        "text": "Ce train a environ une heure et deux minutes de retard."
+      },
+      "delay.63": {
+        "id": "1754ee95cd2e5645",
+        "text": "Ce train a environ une heure et trois minutes de retard."
+      },
+      "delay.64": {
+        "id": "1b959f699c54d23c",
+        "text": "Ce train a environ une heure et quatre minutes de retard."
+      },
+      "delay.65": {
+        "id": "6cbb288e685e27d9",
+        "text": "Ce train a environ une heure et cinq minutes de retard."
+      },
+      "delay.66": {
+        "id": "f7f201854cd19f6f",
+        "text": "Ce train a environ une heure et six minutes de retard."
+      },
+      "delay.67": {
+        "id": "2b4554d2c3bea2bf",
+        "text": "Ce train a environ une heure et sept minutes de retard."
+      },
+      "delay.68": {
+        "id": "950df7630a46a22f",
+        "text": "Ce train a environ une heure et huit minutes de retard."
+      },
+      "delay.69": {
+        "id": "19cf7e32bdcef2f3",
+        "text": "Ce train a environ une heure et neuf minutes de retard."
+      },
+      "delay.70": {
+        "id": "0c950f42dadfec88",
+        "text": "Ce train a environ une heure et dix minutes de retard."
+      },
+      "delay.71": {
+        "id": "b9576d195dad0d81",
+        "text": "Ce train a environ une heure et onze minutes de retard."
+      },
+      "delay.72": {
+        "id": "58820341e45dd67a",
+        "text": "Ce train a environ une heure et douze minutes de retard."
+      },
+      "delay.73": {
+        "id": "f26c42c20ef4a8ad",
+        "text": "Ce train a environ une heure et treize minutes de retard."
+      },
+      "delay.74": {
+        "id": "61857b74d3398933",
+        "text": "Ce train a environ une heure et quatorze minutes de retard."
+      },
+      "delay.75": {
+        "id": "679f6a6cb122b917",
+        "text": "Ce train a environ une heure et quinze minutes de retard."
+      },
+      "delay.76": {
+        "id": "af000a147910f486",
+        "text": "Ce train a environ une heure et seize minutes de retard."
+      },
+      "delay.77": {
+        "id": "5533c499e2fb0fdd",
+        "text": "Ce train a environ une heure et dix-sept minutes de retard."
+      },
+      "delay.78": {
+        "id": "27b243fef079245c",
+        "text": "Ce train a environ une heure et dix-huit minutes de retard."
+      },
+      "delay.80": {
+        "id": "962045648468ede0",
+        "text": "Ce train a environ une heure et vingt minutes de retard."
+      },
+      "delay.81": {
+        "id": "954a21a4ae5000b5",
+        "text": "Ce train a environ une heure et vingt et une minutes de retard."
+      },
+      "delay.82": {
+        "id": "32fda1cd9b9a8240",
+        "text": "Ce train a environ une heure et vingt-deux minutes de retard."
+      },
+      "delay.83": {
+        "id": "9e21e806be059057",
+        "text": "Ce train a environ une heure et vingt-trois minutes de retard."
+      },
+      "delay.84": {
+        "id": "734b3b3905a01e35",
+        "text": "Ce train a environ une heure et vingt-quatre minutes de retard."
+      },
+      "delay.85": {
+        "id": "c28f6ed0b3519a32",
+        "text": "Ce train a environ une heure et vingt-cinq minutes de retard."
+      },
+      "delay.86": {
+        "id": "732ddf76eca2f39a",
+        "text": "Ce train a environ une heure et vingt-six minutes de retard."
+      },
+      "delay.87": {
+        "id": "85c35a968c73b8cc",
+        "text": "Ce train a environ une heure et vingt-sept minutes de retard."
+      },
+      "delay.88": {
+        "id": "0b456eb1eb8673ab",
+        "text": "Ce train a environ une heure et vingt-huit minutes de retard."
+      },
+      "delay.89": {
+        "id": "3485d38a12687033",
+        "text": "Ce train a environ une heure et vingt-neuf minutes de retard."
+      },
+      "delay.90": {
+        "id": "37609c97b12ad5a0",
+        "text": "Ce train a environ une heure et trente minutes de retard."
+      },
+      "delay.91": {
+        "id": "bbf009cfff02bafd",
+        "text": "Ce train a environ une heure et trente et une minutes de retard."
+      },
+      "delay.92": {
+        "id": "86f7b2ad437e265d",
+        "text": "Ce train a environ une heure et trente-deux minutes de retard."
+      },
+      "delay.93": {
+        "id": "4b782394cd451009",
+        "text": "Ce train a environ une heure et trente-trois minutes de retard."
+      },
+      "delay.94": {
+        "id": "f90762beb542b481",
+        "text": "Ce train a environ une heure et trente-quatre minutes de retard."
+      },
+      "delay.95": {
+        "id": "103950091d5c571f",
+        "text": "Ce train a environ une heure et trente-cinq minutes de retard."
+      },
+      "delay.96": {
+        "id": "bf9a89b052a13c97",
+        "text": "Ce train a environ une heure et trente-six minutes de retard."
+      },
+      "delay.97": {
+        "id": "8ca8fd7604171e6d",
+        "text": "Ce train a environ une heure et trente-sept minutes de retard."
+      },
+      "delay.98": {
+        "id": "7bf1acbc87c07eb1",
+        "text": "Ce train a environ une heure et trente-huit minutes de retard."
+      },
+      "delay.99": {
+        "id": "cc0ce2e5f98e51e3",
+        "text": "Ce train a environ une heure et trente-neuf minutes de retard."
+      },
+      "delay.100": {
+        "id": "2ed13519309d4fb9",
+        "text": "Ce train a environ une heure et quarante minutes de retard."
+      },
+      "delay.101": {
+        "id": "138db464f8e828ae",
+        "text": "Ce train a environ une heure et quarante et une minutes de retard."
+      },
+      "delay.102": {
+        "id": "78c39608ac24fcba",
+        "text": "Ce train a environ une heure et quarante-deux minutes de retard."
+      },
+      "delay.103": {
+        "id": "0060897478091264",
+        "text": "Ce train a environ une heure et quarante-trois minutes de retard."
+      },
+      "delay.104": {
+        "id": "34523705b27fd075",
+        "text": "Ce train a environ une heure et quarante-quatre minutes de retard."
+      },
+      "delay.105": {
+        "id": "8ea741025ea0a2be",
+        "text": "Ce train a environ une heure et quarante-cinq minutes de retard."
+      },
+      "delay.106": {
+        "id": "89f770b6812c8a89",
+        "text": "Ce train a environ une heure et quarante-six minutes de retard."
+      },
+      "delay.107": {
+        "id": "bb7630d2f63de757",
+        "text": "Ce train a environ une heure et quarante-sept minutes de retard."
+      },
+      "delay.108": {
+        "id": "ab85bfbf08c228d0",
+        "text": "Ce train a environ une heure et quarante-huit minutes de retard."
+      },
+      "delay.109": {
+        "id": "68764a331752d0c0",
+        "text": "Ce train a environ une heure et quarante-neuf minutes de retard."
+      },
+      "delay.110": {
+        "id": "eec138205e264228",
+        "text": "Ce train a environ une heure et cinquante minutes de retard."
+      },
+      "delay.111": {
+        "id": "951de4f7e6290c9d",
+        "text": "Ce train a environ une heure et cinquante et une minutes de retard."
+      },
+      "delay.112": {
+        "id": "1d44fb978daa5de6",
+        "text": "Ce train a environ une heure et cinquante-deux minutes de retard."
+      },
+      "delay.113": {
+        "id": "f97628b9f9cd6943",
+        "text": "Ce train a environ une heure et cinquante-trois minutes de retard."
+      },
+      "delay.114": {
+        "id": "ddfc6e9468ee3885",
+        "text": "Ce train a environ une heure et cinquante-quatre minutes de retard."
+      },
+      "delay.115": {
+        "id": "743bf6592ea46ffa",
+        "text": "Ce train a environ une heure et cinquante-cinq minutes de retard."
+      },
+      "delay.116": {
+        "id": "3c81986825f9d01a",
+        "text": "Ce train a environ une heure et cinquante-six minutes de retard."
+      },
+      "delay.117": {
+        "id": "c0d35f67b7c6861d",
+        "text": "Ce train a environ une heure et cinquante-sept minutes de retard."
+      },
+      "delay.118": {
+        "id": "7583f9961ade2dcb",
+        "text": "Ce train a environ une heure et cinquante-huit minutes de retard."
+      },
+      "delay.119": {
+        "id": "73e72fcbf0a7d12c",
+        "text": "Ce train a environ une heure et cinquante-neuf minutes de retard."
+      },
+      "delay.120": {
+        "id": "589f17051f6f8fb5",
+        "text": "Ce train a environ deux heures de retard."
       }
     },
     "ko": {
@@ -4078,12 +5081,248 @@
         "id": "32c4c3e3c535c08b"
       },
       "delay.60": {
-        "text": "이 열차는 현재 약 60분 지연 운행 중입니다.",
-        "id": "f387db76bb3b7576"
+        "id": "9d546ab176477c3a",
+        "text": "이 열차는 현재 약 1시간 지연 운행 중입니다."
       },
       "delay.79": {
-        "text": "이 열차는 현재 약 79분 지연 운행 중입니다.",
-        "id": "d90d1530ddd6d9dc"
+        "id": "528a38457b377cf2",
+        "text": "이 열차는 현재 약 1시간 19분 지연 운행 중입니다."
+      },
+      "delay.61": {
+        "id": "906cfc5c8897f746",
+        "text": "이 열차는 현재 약 1시간 1분 지연 운행 중입니다."
+      },
+      "delay.62": {
+        "id": "9b6e5c16ec7937c9",
+        "text": "이 열차는 현재 약 1시간 2분 지연 운행 중입니다."
+      },
+      "delay.63": {
+        "id": "bcc2607953d91419",
+        "text": "이 열차는 현재 약 1시간 3분 지연 운행 중입니다."
+      },
+      "delay.64": {
+        "id": "e2f57d0ec91521fd",
+        "text": "이 열차는 현재 약 1시간 4분 지연 운행 중입니다."
+      },
+      "delay.65": {
+        "id": "10224e1dc785ba40",
+        "text": "이 열차는 현재 약 1시간 5분 지연 운행 중입니다."
+      },
+      "delay.66": {
+        "id": "0f109f98aa4e0a26",
+        "text": "이 열차는 현재 약 1시간 6분 지연 운행 중입니다."
+      },
+      "delay.67": {
+        "id": "05028bad6729860d",
+        "text": "이 열차는 현재 약 1시간 7분 지연 운행 중입니다."
+      },
+      "delay.68": {
+        "id": "0251dac229acc61f",
+        "text": "이 열차는 현재 약 1시간 8분 지연 운행 중입니다."
+      },
+      "delay.69": {
+        "id": "71ff1a625170b360",
+        "text": "이 열차는 현재 약 1시간 9분 지연 운행 중입니다."
+      },
+      "delay.70": {
+        "id": "b280270ccd542d7c",
+        "text": "이 열차는 현재 약 1시간 10분 지연 운행 중입니다."
+      },
+      "delay.71": {
+        "id": "3f37be5d4d94f7bc",
+        "text": "이 열차는 현재 약 1시간 11분 지연 운행 중입니다."
+      },
+      "delay.72": {
+        "id": "f31381c77b58b05b",
+        "text": "이 열차는 현재 약 1시간 12분 지연 운행 중입니다."
+      },
+      "delay.73": {
+        "id": "335d4b7518654110",
+        "text": "이 열차는 현재 약 1시간 13분 지연 운행 중입니다."
+      },
+      "delay.74": {
+        "id": "4699950a011c89ed",
+        "text": "이 열차는 현재 약 1시간 14분 지연 운행 중입니다."
+      },
+      "delay.75": {
+        "id": "dfbe1359dbaf271c",
+        "text": "이 열차는 현재 약 1시간 15분 지연 운행 중입니다."
+      },
+      "delay.76": {
+        "id": "25e40188714a7806",
+        "text": "이 열차는 현재 약 1시간 16분 지연 운행 중입니다."
+      },
+      "delay.77": {
+        "id": "6f4f924e971726e1",
+        "text": "이 열차는 현재 약 1시간 17분 지연 운행 중입니다."
+      },
+      "delay.78": {
+        "id": "c0efb5a1e9dc606e",
+        "text": "이 열차는 현재 약 1시간 18분 지연 운행 중입니다."
+      },
+      "delay.80": {
+        "id": "a521e247e94a0318",
+        "text": "이 열차는 현재 약 1시간 20분 지연 운행 중입니다."
+      },
+      "delay.81": {
+        "id": "b99667f2a58ed2b9",
+        "text": "이 열차는 현재 약 1시간 21분 지연 운행 중입니다."
+      },
+      "delay.82": {
+        "id": "2739419fe3e54ac9",
+        "text": "이 열차는 현재 약 1시간 22분 지연 운행 중입니다."
+      },
+      "delay.83": {
+        "id": "aea8b7fa50689a9c",
+        "text": "이 열차는 현재 약 1시간 23분 지연 운행 중입니다."
+      },
+      "delay.84": {
+        "id": "89aa7ab21fb8aa1e",
+        "text": "이 열차는 현재 약 1시간 24분 지연 운행 중입니다."
+      },
+      "delay.85": {
+        "id": "4e4422505ec9d5b8",
+        "text": "이 열차는 현재 약 1시간 25분 지연 운행 중입니다."
+      },
+      "delay.86": {
+        "id": "dadffe91ceb6ea3d",
+        "text": "이 열차는 현재 약 1시간 26분 지연 운행 중입니다."
+      },
+      "delay.87": {
+        "id": "f2392f3991151712",
+        "text": "이 열차는 현재 약 1시간 27분 지연 운행 중입니다."
+      },
+      "delay.88": {
+        "id": "5265843c161417e1",
+        "text": "이 열차는 현재 약 1시간 28분 지연 운행 중입니다."
+      },
+      "delay.89": {
+        "id": "c3668f88bef1bac5",
+        "text": "이 열차는 현재 약 1시간 29분 지연 운행 중입니다."
+      },
+      "delay.90": {
+        "id": "95fe0066a93faf60",
+        "text": "이 열차는 현재 약 1시간 30분 지연 운행 중입니다."
+      },
+      "delay.91": {
+        "id": "c39b65cc89a8d9d8",
+        "text": "이 열차는 현재 약 1시간 31분 지연 운행 중입니다."
+      },
+      "delay.92": {
+        "id": "30fb6473695ad806",
+        "text": "이 열차는 현재 약 1시간 32분 지연 운행 중입니다."
+      },
+      "delay.93": {
+        "id": "04d8882b0af598ef",
+        "text": "이 열차는 현재 약 1시간 33분 지연 운행 중입니다."
+      },
+      "delay.94": {
+        "id": "20e3e697f72ad275",
+        "text": "이 열차는 현재 약 1시간 34분 지연 운행 중입니다."
+      },
+      "delay.95": {
+        "id": "4fab858a2503a005",
+        "text": "이 열차는 현재 약 1시간 35분 지연 운행 중입니다."
+      },
+      "delay.96": {
+        "id": "2fa9bb7607863192",
+        "text": "이 열차는 현재 약 1시간 36분 지연 운행 중입니다."
+      },
+      "delay.97": {
+        "id": "637499a1bf137f26",
+        "text": "이 열차는 현재 약 1시간 37분 지연 운행 중입니다."
+      },
+      "delay.98": {
+        "id": "67f52de10b04cc58",
+        "text": "이 열차는 현재 약 1시간 38분 지연 운행 중입니다."
+      },
+      "delay.99": {
+        "id": "01fc37ca80a70a85",
+        "text": "이 열차는 현재 약 1시간 39분 지연 운행 중입니다."
+      },
+      "delay.100": {
+        "id": "bc236d40f54d5217",
+        "text": "이 열차는 현재 약 1시간 40분 지연 운행 중입니다."
+      },
+      "delay.101": {
+        "id": "5d9e6348ff8a3a74",
+        "text": "이 열차는 현재 약 1시간 41분 지연 운행 중입니다."
+      },
+      "delay.102": {
+        "id": "870fb7ffdf6e6981",
+        "text": "이 열차는 현재 약 1시간 42분 지연 운행 중입니다."
+      },
+      "delay.103": {
+        "id": "1bebf43c62a871da",
+        "text": "이 열차는 현재 약 1시간 43분 지연 운행 중입니다."
+      },
+      "delay.104": {
+        "id": "b2e9560f28e66198",
+        "text": "이 열차는 현재 약 1시간 44분 지연 운행 중입니다."
+      },
+      "delay.105": {
+        "id": "71e16c1c97b6ef01",
+        "text": "이 열차는 현재 약 1시간 45분 지연 운행 중입니다."
+      },
+      "delay.106": {
+        "id": "8d38f75c333a8fa2",
+        "text": "이 열차는 현재 약 1시간 46분 지연 운행 중입니다."
+      },
+      "delay.107": {
+        "id": "c2e3e24855f9c79d",
+        "text": "이 열차는 현재 약 1시간 47분 지연 운행 중입니다."
+      },
+      "delay.108": {
+        "id": "d2d5ae3f699278b9",
+        "text": "이 열차는 현재 약 1시간 48분 지연 운행 중입니다."
+      },
+      "delay.109": {
+        "id": "67815337c1ea09ad",
+        "text": "이 열차는 현재 약 1시간 49분 지연 운행 중입니다."
+      },
+      "delay.110": {
+        "id": "e451070d34a8d77f",
+        "text": "이 열차는 현재 약 1시간 50분 지연 운행 중입니다."
+      },
+      "delay.111": {
+        "id": "847223c69c10ea84",
+        "text": "이 열차는 현재 약 1시간 51분 지연 운행 중입니다."
+      },
+      "delay.112": {
+        "id": "19657ac4dd5280e0",
+        "text": "이 열차는 현재 약 1시간 52분 지연 운행 중입니다."
+      },
+      "delay.113": {
+        "id": "6b1854bda8d67d2c",
+        "text": "이 열차는 현재 약 1시간 53분 지연 운행 중입니다."
+      },
+      "delay.114": {
+        "id": "836579df0db95c53",
+        "text": "이 열차는 현재 약 1시간 54분 지연 운행 중입니다."
+      },
+      "delay.115": {
+        "id": "690a22c6a44613e6",
+        "text": "이 열차는 현재 약 1시간 55분 지연 운행 중입니다."
+      },
+      "delay.116": {
+        "id": "00559287a6cbd69a",
+        "text": "이 열차는 현재 약 1시간 56분 지연 운행 중입니다."
+      },
+      "delay.117": {
+        "id": "1115fec4eed0cd6d",
+        "text": "이 열차는 현재 약 1시간 57분 지연 운행 중입니다."
+      },
+      "delay.118": {
+        "id": "2c79b3d745f36394",
+        "text": "이 열차는 현재 약 1시간 58분 지연 운행 중입니다."
+      },
+      "delay.119": {
+        "id": "b1dfcfcfacbaedaa",
+        "text": "이 열차는 현재 약 1시간 59분 지연 운행 중입니다."
+      },
+      "delay.120": {
+        "id": "e089d89ff7e8a2c6",
+        "text": "이 열차는 현재 약 2시간 지연 운행 중입니다."
       }
     },
     "vi": {
@@ -4832,12 +6071,248 @@
         "id": "2405218a4cb6f4ec"
       },
       "delay.60": {
-        "text": "Chuyến tàu này hiện trễ khoảng 60 phút.",
-        "id": "2492e0b460a050fe"
+        "id": "fa2aa180623ed0d3",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ."
       },
       "delay.79": {
-        "text": "Chuyến tàu này hiện trễ khoảng 79 phút.",
-        "id": "cfa081b3069d9c38"
+        "id": "0fa99d6826ab3bc9",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 19 phút."
+      },
+      "delay.61": {
+        "id": "f33ebb72e90ba05a",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 1 phút."
+      },
+      "delay.62": {
+        "id": "72bd292eee216169",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 2 phút."
+      },
+      "delay.63": {
+        "id": "35680315ac2074bc",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 3 phút."
+      },
+      "delay.64": {
+        "id": "b750744ee6d87fb3",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 4 phút."
+      },
+      "delay.65": {
+        "id": "6413bdb5def0bbb1",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 5 phút."
+      },
+      "delay.66": {
+        "id": "ccd8a96442bda016",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 6 phút."
+      },
+      "delay.67": {
+        "id": "8fc1180c77e7abac",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 7 phút."
+      },
+      "delay.68": {
+        "id": "abcb1fd865b90515",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 8 phút."
+      },
+      "delay.69": {
+        "id": "b445f04d19464d57",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 9 phút."
+      },
+      "delay.70": {
+        "id": "0cb853dbe692e1cb",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 10 phút."
+      },
+      "delay.71": {
+        "id": "7a9f9fb6bfe94b1a",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 11 phút."
+      },
+      "delay.72": {
+        "id": "f90eec90ac37f4ed",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 12 phút."
+      },
+      "delay.73": {
+        "id": "969202577acc91b0",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 13 phút."
+      },
+      "delay.74": {
+        "id": "2421fbcc6f802fee",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 14 phút."
+      },
+      "delay.75": {
+        "id": "053bea66e1ca676f",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 15 phút."
+      },
+      "delay.76": {
+        "id": "0b42615bc84d1077",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 16 phút."
+      },
+      "delay.77": {
+        "id": "ed2f0275113abd7b",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 17 phút."
+      },
+      "delay.78": {
+        "id": "9317369b22e8f1fe",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 18 phút."
+      },
+      "delay.80": {
+        "id": "49fc5bf7de7b1788",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 20 phút."
+      },
+      "delay.81": {
+        "id": "2089cfdc1cb728a1",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 21 phút."
+      },
+      "delay.82": {
+        "id": "3a9e80d9078b52b4",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 22 phút."
+      },
+      "delay.83": {
+        "id": "dc8d0e44090ecf53",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 23 phút."
+      },
+      "delay.84": {
+        "id": "1030def42e136d8d",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 24 phút."
+      },
+      "delay.85": {
+        "id": "aeabc7faadacf21a",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 25 phút."
+      },
+      "delay.86": {
+        "id": "d4787ed7413ac429",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 26 phút."
+      },
+      "delay.87": {
+        "id": "cf44ba98731092a3",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 27 phút."
+      },
+      "delay.88": {
+        "id": "6da801d1e5c75251",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 28 phút."
+      },
+      "delay.89": {
+        "id": "b47015ce421c2166",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 29 phút."
+      },
+      "delay.90": {
+        "id": "dd43d3039eaa23e7",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 30 phút."
+      },
+      "delay.91": {
+        "id": "564ee218543d53e4",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 31 phút."
+      },
+      "delay.92": {
+        "id": "d58762a5d4510261",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 32 phút."
+      },
+      "delay.93": {
+        "id": "971aa636d8fa26bc",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 33 phút."
+      },
+      "delay.94": {
+        "id": "52492002aceaa7d0",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 34 phút."
+      },
+      "delay.95": {
+        "id": "a4b9ef97c74e10bc",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 35 phút."
+      },
+      "delay.96": {
+        "id": "de86de630bf23999",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 36 phút."
+      },
+      "delay.97": {
+        "id": "1b8b04a672943c29",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 37 phút."
+      },
+      "delay.98": {
+        "id": "56022c3409dc58bd",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 38 phút."
+      },
+      "delay.99": {
+        "id": "6fbb1be10536458b",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 39 phút."
+      },
+      "delay.100": {
+        "id": "bbcdee4cea2ea81f",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 40 phút."
+      },
+      "delay.101": {
+        "id": "29ba87c70df5a919",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 41 phút."
+      },
+      "delay.102": {
+        "id": "8831c0385afecf5e",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 42 phút."
+      },
+      "delay.103": {
+        "id": "6c89e3fbba77a9f1",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 43 phút."
+      },
+      "delay.104": {
+        "id": "4b6af71d2da83899",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 44 phút."
+      },
+      "delay.105": {
+        "id": "59420d4d12518274",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 45 phút."
+      },
+      "delay.106": {
+        "id": "964e8b5328b50282",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 46 phút."
+      },
+      "delay.107": {
+        "id": "a5ee0b869bbf957d",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 47 phút."
+      },
+      "delay.108": {
+        "id": "e1e337f7364f3891",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 48 phút."
+      },
+      "delay.109": {
+        "id": "b7f315c09c4ad7c9",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 49 phút."
+      },
+      "delay.110": {
+        "id": "22f5d4cd2e9f80fe",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 50 phút."
+      },
+      "delay.111": {
+        "id": "ab7c017127396650",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 51 phút."
+      },
+      "delay.112": {
+        "id": "60d709b2188d086a",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 52 phút."
+      },
+      "delay.113": {
+        "id": "d07b59af5088d05d",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 53 phút."
+      },
+      "delay.114": {
+        "id": "b8d8f44fdaea9edf",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 54 phút."
+      },
+      "delay.115": {
+        "id": "5db0e4bab077fa67",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 55 phút."
+      },
+      "delay.116": {
+        "id": "887a8ccaf54a31b2",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 56 phút."
+      },
+      "delay.117": {
+        "id": "c388d932bbd803d8",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 57 phút."
+      },
+      "delay.118": {
+        "id": "b6704c775f473f90",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 58 phút."
+      },
+      "delay.119": {
+        "id": "7fe36401317ee67d",
+        "text": "Chuyến tàu này hiện trễ khoảng 1 giờ 59 phút."
+      },
+      "delay.120": {
+        "id": "3e35fae4f228689d",
+        "text": "Chuyến tàu này hiện trễ khoảng 2 giờ."
       }
     },
     "id": {
@@ -5592,6 +7067,242 @@
       "delay.79": {
         "text": "Kereta ini terlambat sekitar satu jam sembilan belas menit.",
         "id": "4cfe53505e4f141f"
+      },
+      "delay.61": {
+        "id": "d4a367652bd69485",
+        "text": "Kereta ini terlambat sekitar satu jam satu menit."
+      },
+      "delay.62": {
+        "id": "2d35f33867749c83",
+        "text": "Kereta ini terlambat sekitar satu jam dua menit."
+      },
+      "delay.63": {
+        "id": "73d1529d55fbac92",
+        "text": "Kereta ini terlambat sekitar satu jam tiga menit."
+      },
+      "delay.64": {
+        "id": "d61d9f1298dd85a1",
+        "text": "Kereta ini terlambat sekitar satu jam empat menit."
+      },
+      "delay.65": {
+        "id": "c37f089baced53b9",
+        "text": "Kereta ini terlambat sekitar satu jam lima menit."
+      },
+      "delay.66": {
+        "id": "99b18ba84bea4c70",
+        "text": "Kereta ini terlambat sekitar satu jam enam menit."
+      },
+      "delay.67": {
+        "id": "23113b73eeb1290b",
+        "text": "Kereta ini terlambat sekitar satu jam tujuh menit."
+      },
+      "delay.68": {
+        "id": "3c232236015bb961",
+        "text": "Kereta ini terlambat sekitar satu jam delapan menit."
+      },
+      "delay.69": {
+        "id": "fc83977845496d7a",
+        "text": "Kereta ini terlambat sekitar satu jam sembilan menit."
+      },
+      "delay.70": {
+        "id": "cbc4b8abea2af172",
+        "text": "Kereta ini terlambat sekitar satu jam sepuluh menit."
+      },
+      "delay.71": {
+        "id": "6cbf69d350a6e7db",
+        "text": "Kereta ini terlambat sekitar satu jam sebelas menit."
+      },
+      "delay.72": {
+        "id": "08cd5d3d7ce318b7",
+        "text": "Kereta ini terlambat sekitar satu jam dua belas menit."
+      },
+      "delay.73": {
+        "id": "12a74b7f757df3f8",
+        "text": "Kereta ini terlambat sekitar satu jam tiga belas menit."
+      },
+      "delay.74": {
+        "id": "681a4133aea02730",
+        "text": "Kereta ini terlambat sekitar satu jam empat belas menit."
+      },
+      "delay.75": {
+        "id": "42f54d3866af5705",
+        "text": "Kereta ini terlambat sekitar satu jam lima belas menit."
+      },
+      "delay.76": {
+        "id": "51e06852642dbf8f",
+        "text": "Kereta ini terlambat sekitar satu jam enam belas menit."
+      },
+      "delay.77": {
+        "id": "739e96cdf72aa509",
+        "text": "Kereta ini terlambat sekitar satu jam tujuh belas menit."
+      },
+      "delay.78": {
+        "id": "dc2e82d4d49b3ff5",
+        "text": "Kereta ini terlambat sekitar satu jam delapan belas menit."
+      },
+      "delay.80": {
+        "id": "2f944a0d94f11f5a",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh menit."
+      },
+      "delay.81": {
+        "id": "eca9bec8ae6c32aa",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh satu menit."
+      },
+      "delay.82": {
+        "id": "aabd7035c55a1abd",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh dua menit."
+      },
+      "delay.83": {
+        "id": "a538a6bcafba8c5e",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh tiga menit."
+      },
+      "delay.84": {
+        "id": "5a7284482d7c2eb5",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh empat menit."
+      },
+      "delay.85": {
+        "id": "1af6cf0366c10c64",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh lima menit."
+      },
+      "delay.86": {
+        "id": "0fd16786a224404d",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh enam menit."
+      },
+      "delay.87": {
+        "id": "52d4d61a53618f82",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh tujuh menit."
+      },
+      "delay.88": {
+        "id": "8c1003cc143a0575",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh delapan menit."
+      },
+      "delay.89": {
+        "id": "5231ab32ed7cdb65",
+        "text": "Kereta ini terlambat sekitar satu jam dua puluh sembilan menit."
+      },
+      "delay.90": {
+        "id": "8b41bccc77d840c2",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh menit."
+      },
+      "delay.91": {
+        "id": "03cbed454f4dfa36",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh satu menit."
+      },
+      "delay.92": {
+        "id": "e03ad9b512a56e30",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh dua menit."
+      },
+      "delay.93": {
+        "id": "fe40e0839bd79293",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh tiga menit."
+      },
+      "delay.94": {
+        "id": "2fa1835a21f2df4f",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh empat menit."
+      },
+      "delay.95": {
+        "id": "8d2c3ec0da1c7f04",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh lima menit."
+      },
+      "delay.96": {
+        "id": "1dfc6ac4e00eb4c5",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh enam menit."
+      },
+      "delay.97": {
+        "id": "2fd6fd4c8f88f625",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh tujuh menit."
+      },
+      "delay.98": {
+        "id": "d719145893a9bb8c",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh delapan menit."
+      },
+      "delay.99": {
+        "id": "227d7dd99dcfdaf9",
+        "text": "Kereta ini terlambat sekitar satu jam tiga puluh sembilan menit."
+      },
+      "delay.100": {
+        "id": "e820b62b8385bc25",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh menit."
+      },
+      "delay.101": {
+        "id": "962e80c0f961c2bf",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh satu menit."
+      },
+      "delay.102": {
+        "id": "6cfb710b3950ef22",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh dua menit."
+      },
+      "delay.103": {
+        "id": "a662ffae0a188d81",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh tiga menit."
+      },
+      "delay.104": {
+        "id": "a20b11c18d161be3",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh empat menit."
+      },
+      "delay.105": {
+        "id": "c8565b8a47fc8c14",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh lima menit."
+      },
+      "delay.106": {
+        "id": "f4e0a20f1652a5ea",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh enam menit."
+      },
+      "delay.107": {
+        "id": "c5726dca23c95b78",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh tujuh menit."
+      },
+      "delay.108": {
+        "id": "580075de9a5957e8",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh delapan menit."
+      },
+      "delay.109": {
+        "id": "643dcffe7bdd35a1",
+        "text": "Kereta ini terlambat sekitar satu jam empat puluh sembilan menit."
+      },
+      "delay.110": {
+        "id": "b34f09ff5bb9878d",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh menit."
+      },
+      "delay.111": {
+        "id": "f82036759240444a",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh satu menit."
+      },
+      "delay.112": {
+        "id": "fc511a6c443ec8f6",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh dua menit."
+      },
+      "delay.113": {
+        "id": "4e1ea5be3370e907",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh tiga menit."
+      },
+      "delay.114": {
+        "id": "a9bf06fe1a4a6d69",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh empat menit."
+      },
+      "delay.115": {
+        "id": "65c346c60c52432b",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh lima menit."
+      },
+      "delay.116": {
+        "id": "32ade7651369d706",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh enam menit."
+      },
+      "delay.117": {
+        "id": "15fa0498375491e9",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh tujuh menit."
+      },
+      "delay.118": {
+        "id": "a419f152e47fd9a6",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh delapan menit."
+      },
+      "delay.119": {
+        "id": "5029d87abec16f10",
+        "text": "Kereta ini terlambat sekitar satu jam lima puluh sembilan menit."
+      },
+      "delay.120": {
+        "id": "449d10b3214a7efd",
+        "text": "Kereta ini terlambat sekitar dua jam."
       }
     }
   }

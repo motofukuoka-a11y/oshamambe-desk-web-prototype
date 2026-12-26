@@ -1,8 +1,8 @@
-import {Player} from './player.js?v=20261216-six-1-r13';
-import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r13';
+import {Player} from './player.js?v=20261216-six-1-r15';
+import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r15';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r5';
-import {buildPlan,availableDelays,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r14';
-import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r13';
+import {buildPlan,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r15';
+import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r15';
 import {icon} from './icons.js?v=20261216-six-1-r5';
 const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
 const $=id=>document.getElementById(id);
@@ -684,9 +684,9 @@ function editTimes(kind){
   const c=conf(),t=train();
   const rules=['所定発車の10分前','改札開始の5分後','改札中の2分後'];
   modal(t.terminal?'到着放送の遅れ設定':'遅れ・放送時刻の設定',`<p class="dialogTrain">${esc(t.label)}</p>
-  <div class="fields"><label>遅れ（分）<input type="number" id="delay" inputmode="numeric" step="1" min="0" max="${t.terminal?999:79}" value="${c.delay}"></label>
+  <div class="fields"><label>遅れ（分）<input type="number" id="delay" inputmode="numeric" step="1" min="0" max="${t.terminal?999:maxDelayMinutes}" value="${c.delay}"></label>
   ${t.terminal?'':`<label>遅れ理由<select id="reason">${['',...cat.reasons].map(r=>opt(r,r||'理由なし',c.reason)).join('')}</select></label>`}</div>
-  <div class="row quick">${[0,3,5,10,15,20,30,60].map(n=>btn('minutes',n===0?'定刻':n+'分','','','data-id="'+n+'"')).join('')}</div>
+  <div class="row quick">${[0,3,5,10,15,20,30,60,90,maxDelayMinutes].map(n=>btn('minutes',n===0?'定刻':n+'分','','','data-id="'+n+'"')).join('')}</div>
   <p class="note">到着時のお詫びは${arrivalApologyMinutes}分以上の遅れで入ります。</p>
   ${t.terminal?'<p class="note">到着放送は手動です。設定は当日限りで、0分で遅れを解除します。</p>':`<p id="ranges" class="note"></p>
   <h3>自動放送の開始時刻</h3>
@@ -1306,7 +1306,7 @@ async function extension(name,expectedVersion=version){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r13',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r15',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return data.version===expectedVersion?data:null;
@@ -1318,7 +1318,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r13',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r15',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
