@@ -1,4 +1,4 @@
-import {availableDelays, delayDuration, maxDelayMinutes, languages, validLanguage} from './planner.js?v=20261216-six-1-r16';
+import {availableDelays, delayDuration, maxDelayMinutes, languages, validLanguage} from './planner.js?v=20261216-six-1-r17';
 
 export const gateWaitTitle='改札お待ちください放送';
 const endings={wait:'改札開始までお待ちください',resume:'運転再開時に放送でご案内'};

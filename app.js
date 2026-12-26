@@ -1,8 +1,8 @@
 import {Player} from './player.js?v=20261216-six-1-r16';
-import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r16';
+import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r17';
 import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r5';
-import {buildPlan,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r16';
-import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r16';
+import {buildPlan,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r17';
+import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r17';
 import {icon} from './icons.js?v=20261216-six-1-r5';
 const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
 const $=id=>document.getElementById(id);

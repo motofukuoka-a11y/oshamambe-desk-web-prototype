@@ -243,64 +243,14 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
     return platformDelayPlan(catalog, train, location, minutes, reason, lang, local.platformDelay);
 
   const tracks = [];
-  const paragraphs = [];
-  const plan = {tracks, smooth:true, compress:kind === 'start' && lang.startsWith('ja'),
+  const plan = {tracks, text:'', smooth:true, compress:kind === 'start' && lang.startsWith('ja'),
                 contextEdges:false, join:'arrival'};
-  const keys = [];
-  const transfers = [];
-  if (kind === 'arrival') {
-    keys.push(train.num ? 'arrival.express' : 'arrival.local');
-    if (minutes >= arrivalApologyMinutes) keys.push('apology');
-    for (const target of train.connections) {
-      if (local.connections?.[target] === false) continue;
-      const next = trains.get(target);
-      const n = platform(next, config);
-      const side = connectionDirection(train, next, location, n);
-      if (!transfers.length) keys.push('connections');
-      keys.push('transfer.'+target,'route.'+side+'.'+n);
-      transfers.push(catalog.transfer[target+'-'+side+'-'+n]);
-    }
-  } else if (kind === 'start') {
-    keys.push('start.'+trainId, ...delayKeys(catalog,minutes,reason), 'enter.'+location);
-  } else if (kind === 'during') keys.push('during.'+trainId,'go.'+location);
-  else if (kind === 'soon') keys.push('soon.'+trainId);
-  else {
-    if (minutes >= 3) keys.push('waited');
-    keys.push('attention.'+location,'approach.'+trainId);
-  }
-  for (const language of lang.split('-').filter(code => code === 'ja' || code === 'en')) {
+  const primary = lang.split('-').filter(code => code === 'ja' || code === 'en');
+  function addPrimary(language, codes, {delayJoin = false, transferCount = 0} = {}) {
     const en = language === 'en';
-    let codes, delayJoin = false;
-    if (kind === 'arrival') {
-      const base = catalog.arrival[trainId][minutes >= arrivalApologyMinutes ? 'late' : 'normal'];
-      codes = [...base[language]];
-      for (const pair of transfers) {
-        const transfer = pair?.[language];
-        if (!transfer) throw Error('指定の乗り場に対応する乗換音声がありません。');
-        if (codes.length === 1) codes.push(catalog.transfer.intro[language]);
-        codes.push(transfer);
-      }
-    } else {
-      const service = catalog.service[trainId][location];
-      if (kind === 'start' && minutes > 0) {
-        const notice = catalog.notices[reason]?.[minutes];
-        if (!notice?.[language]?.length) {
-          throw Error('この遅れ理由と時分の音声は未登録です。時分または理由を選び直してください。');
-        }
-        if (!en && notice.ja.map(id=>clips.get(id)?.text).join('') !== gateDelayText(minutes,reason))
-          throw Error('改札開始の遅れ理由・時分が設定と一致しません。画面を再読み込みしてください。');
-        const [lead, end] = service.stem[language];
-        codes = [lead, ...notice[language], end];
-        delayJoin = !en;
-        if (delayJoin && notice.ja.length === 2) plan.delayPair = true;
-      } else {
-        codes = service[kind === 'approach' && minutes >= 3 ? 'lateApproach' : kind][language];
-      }
-    }
-
     if (!codes?.length || codes.some(id => !clips.has(id))) throw Error('現在の放送に必要な音声が未登録です。');
     const text = codes.map(id => clips.get(id).text).join(en ? ' ' : '');
-    paragraphs.push(text);
+    plan.text += (plan.text ? '\n' : '') + text;
     const full = catalog.full[language][text];
     if (full) {
       if (clips.get(full)?.text !== text) throw Error('全文音声と原稿が一致しません。');
@@ -313,18 +263,84 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
     }
     codes.forEach((id, i) => {
       // A full arrival takes precedence over individual transfer sentences.
-      if (!en && transfers.length && (full || i >= codes.length - transfers.length))
+      if (!en && transferCount && (full || i >= codes.length - transferCount))
         id = connectionVoice(catalog, trainId, id, clips.get(id).text);
       // Delay gain correction is confined to the Japanese three-clip join.
       // Consecutive languages always start a separate paragraph.
       let gapMs = 0;
       if (i === 0) gapMs = tracks.length ? 550 : 0;
       else if (delayJoin) gapMs = 85;
-      else if (kind === 'arrival' && i === 1) gapMs = 130;
+      else if (transferCount && id === catalog.transfer.intro[language]) gapMs = 130;
       else gapMs = 90;
       tracks.push({id, gapMs, en, roomEdges:delayJoin && plan.contextEdges && room.has(id)});
     });
   }
-  plan.text = paragraphs.join('\n');
+
+  const keys = [];
+  if (kind === 'arrival') {
+    const late = minutes >= arrivalApologyMinutes;
+    const base = catalog.arrival[trainId][late ? 'late' : 'normal'];
+    keys.push(train.num ? 'arrival.express' : 'arrival.local');
+    if (late) keys.push('apology');
+
+    const transfers = [], transferKeys = [];
+    for (const target of train.connections) {
+      if (local.connections?.[target] === false) continue;
+      const next = trains.get(target);
+      const n = platform(next, config);
+      const side = connectionDirection(train, next, location, n);
+      if (!transfers.length) transferKeys.push('connections');
+      transferKeys.push('transfer.'+target,'route.'+side+'.'+n);
+      transfers.push(catalog.transfer[target+'-'+side+'-'+n]);
+    }
+    function transferIds(language) {
+      if (!transfers.length) return [];
+      const ids = [catalog.transfer.intro?.[language], ...transfers.map(pair => pair?.[language])];
+      if (ids.some(id => !id)) throw Error('指定の乗り場に対応する乗換音声がありません。');
+      return ids;
+    }
+
+    // A single language can use the existing full-length arrival with transfers.
+    // For multiple languages, finish every arrival before any transfer is read.
+    if (!transfers.length || !lang.includes('-')) {
+      for (const language of primary)
+        addPrimary(language, [...base[language], ...transferIds(language)], {transferCount:transfers.length});
+      return addLanguages(catalog, plan, lang, keys.concat(transferKeys));
+    }
+    for (const language of primary) addPrimary(language, base[language]);
+    addLanguages(catalog, plan, lang, keys);
+    for (const language of primary)
+      addPrimary(language, transferIds(language), {transferCount:transfers.length});
+    return addLanguages(catalog, plan, lang, transferKeys);
+  }
+
+  if (kind === 'start') {
+    keys.push('start.'+trainId, ...delayKeys(catalog,minutes,reason), 'enter.'+location);
+  } else if (kind === 'during') keys.push('during.'+trainId,'go.'+location);
+  else if (kind === 'soon') keys.push('soon.'+trainId);
+  else {
+    if (minutes >= 3) keys.push('waited');
+    keys.push('attention.'+location,'approach.'+trainId);
+  }
+  for (const language of primary) {
+    const en = language === 'en';
+    let codes, delayJoin = false;
+    const service = catalog.service[trainId][location];
+    if (kind === 'start' && minutes > 0) {
+      const notice = catalog.notices[reason]?.[minutes];
+      if (!notice?.[language]?.length) {
+        throw Error('この遅れ理由と時分の音声は未登録です。時分または理由を選び直してください。');
+      }
+      if (!en && notice.ja.map(id=>clips.get(id)?.text).join('') !== gateDelayText(minutes,reason))
+        throw Error('改札開始の遅れ理由・時分が設定と一致しません。画面を再読み込みしてください。');
+      const [lead, end] = service.stem[language];
+      codes = [lead, ...notice[language], end];
+      delayJoin = !en;
+      if (delayJoin && notice.ja.length === 2) plan.delayPair = true;
+    } else {
+      codes = service[kind === 'approach' && minutes >= 3 ? 'lateApproach' : kind][language];
+    }
+    addPrimary(language, codes, {delayJoin});
+  }
   return addLanguages(catalog,plan,lang,keys);
 }
