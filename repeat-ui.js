@@ -1,4 +1,4 @@
-import {validLanguage,addLanguages,delayKeys,connectionVoice} from './planner.js?v=20261216-six-1-r8';
+import {validLanguage,addLanguages,delayKeys,connectionVoice} from './planner.js?v=20261216-six-1-r13';
 
 // A route belongs to a single originating train and, for a transfer, one
 // outbound train. Neither the selected tab nor the arrival checkboxes own it.
@@ -21,14 +21,16 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
   function delayNotice(minutes,reason){
     const notice=table.notices?.[reason]?.[minutes];
     const original=catalog.notices[reason]?.[minutes];
-    if(!original||!Array.isArray(notice?.ja)||notice.ja.length!==1||!Array.isArray(notice.en)
+    if(!original||!Array.isArray(notice?.ja)||![1,2].includes(notice.ja.length)||notice.ja.length!==original.ja?.length||!Array.isArray(notice.en)
        ||notice.en.length!==original.en.length||notice.en.length!==(reason?2:1))
       throw Error('この遅れ理由・時分の繰り返し音声が未登録です。設定を確認してください。');
     // Only the Japanese lead-in changes. English reuses the start announcement's
     // exact minute and cause recordings, in the same order.
-    const start=scripts.get(original.ja[0]);
-    const text='現在列車は、'+start?.replace(/^列車は(?:現在|、)/,'');
-    if(!start||notice.ja[0]?.text!==text||notice.en.some((record,i)=>
+    const start=original.ja.map(id=>scripts.get(id));
+    const text='現在列車は、'+start.join('').replace(/^列車は(?:現在|、)/,'');
+    if(start.some(t=>!t)||notice.ja.map(r=>r?.text).join('')!==text||
+       (start.length===2&&(notice.ja[1]?.id!==original.ja[1]||notice.ja[1]?.text!==start[1]))||
+       notice.en.some((record,i)=>
         record?.id!==original.en[i]||record.text!==scripts.get(record.id)))
       throw Error('繰り返し案内の遅れ理由・時分が改札開始の原稿と一致しません。');
     return notice;
@@ -69,7 +71,8 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
         const id=r.target&&!en?connectionVoice(catalog,r.from.id,record?.id,record?.text):record?.id;
         if(!record?.text||!Object.hasOwn(assets,id)||!assets[id])
           throw Error('この列車・乗り場の繰り返し音声を読み込めません。画面を再読み込みしてください。');
-        tracks.push({id,gapMs:i?90:tracks.length?550:0,en});
+        const continuation=!en && notice?.ja.length===2 && i===2;
+        tracks.push({id,gapMs:continuation?0:i?90:tracks.length?550:0,en});
       });
       paragraphs.push(parts.map(record=>record.text).join(separator));
     }

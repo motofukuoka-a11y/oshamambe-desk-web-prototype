@@ -140,6 +140,21 @@ function crop(a, track) {
 
 function assemble(plan, decoded) {
   const pcm = decoded.map((a, i) => crop(a, plan.tracks[i]));
+  // The cause and duration share a single middle slot in the existing
+  // three-part Japanese gate mix. Only shorten digital padding at this seam.
+  if (plan.join === 'delay' && plan.delayPair) {
+    if (pcm.length < 4 || plan.tracks.slice(0,4).some(t => t.en || t.language))
+      throw Error('遅延案内の音声の順序を確認してください。');
+    const cause = digital(pcm[1], false, true, 25);
+    const length = digital(pcm[2], true, false, 25);
+    const joined = new Float32Array(cause.length + length.length);
+    joined.set(cause);
+    joined.set(length, cause.length);
+    pcm.splice(1, 2, joined);
+    const tracks = plan.tracks.slice();
+    tracks.splice(2, 1);
+    plan = {...plan, tracks};
+  }
   if (plan.join === 'delay') delayClips(pcm, plan);
   const gaps = pcm.map((_, i) => {
     const t = plan.tracks[i], gap = t.gapMs ?? 0;
@@ -168,17 +183,25 @@ function assemble(plan, decoded) {
   return result;
 }
 
-function wav(samples) {
-  const data = new DataView(new ArrayBuffer(44 + samples.length * 2));
+function writeWavHeader(data, sampleCount) {
   const word = (i, v) => data.setUint16(i, v, true);
   const long = (i, v) => data.setUint32(i, v, true);
   const tag = (i, text) => [...text].forEach((c, j) => data.setUint8(i + j, c.charCodeAt(0)));
-  tag(0, 'RIFF'); long(4, data.byteLength - 8); tag(8, 'WAVEfmt ');
+  tag(0, 'RIFF'); long(4, 36 + sampleCount * 2); tag(8, 'WAVEfmt ');
   long(16, 16); word(20, 1); word(22, 1); long(24, HZ); long(28, HZ * 2);
-  word(32, 2); word(34, 16); tag(36, 'data'); long(40, samples.length * 2);
+  word(32, 2); word(34, 16); tag(36, 'data'); long(40, sampleCount * 2);
+}
+
+function writeSamples(data, offset, samples) {
   for (let i = 0; i < samples.length; i++) {
-    data.setInt16(44 + i * 2, clamp(Math.round(samples[i] * SCALE), -32768, 32767), true);
+    data.setInt16(offset + i * 2, clamp(Math.round(samples[i] * SCALE), -32768, 32767), true);
   }
+}
+
+function wav(samples) {
+  const data = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  writeWavHeader(data, samples.length);
+  writeSamples(data, 44, samples);
   return new Blob([data.buffer], {type:'audio/wav'});
 }
 
@@ -266,12 +289,13 @@ export class Player {
         this.decoder.decodeAudioData(bytes, resolve, reject)?.catch(reject);
       }), 20000, '');
       if (!audio?.length || audio.sampleRate !== HZ) throw Error();
-      if (!local && entry.duration && Math.abs(audio.duration - entry.duration) > .1) throw Error();
+      const seconds = entry.duration - (entry.prefix?.samples || 0) / HZ;
+      if (!local && entry.duration && Math.abs(audio.duration - seconds) > .1) throw Error();
     } catch {
       throw Error(local ? 'この音声形式は読み込めません。別のファイルをお試しください。' :
         '登録音声を復元できません。FLAC・MP3対応のブラウザで再試行してください。');
     }
-    const samples = audio.getChannelData(0).slice();
+    let samples = audio.getChannelData(0).slice();
     for (let c = 1; c < audio.numberOfChannels; c++) {
       const other = audio.getChannelData(c);
       for (let i = 0; i < samples.length; ++i) samples[i] += other[i];
@@ -293,6 +317,25 @@ export class Player {
       for (let i = 0; i < samples.length; ++i) {
         if (Math.abs(samples[i]) < .5 / SCALE) samples[i] = 0;
       }
+    }
+    // Historical recordings in the manual materials library may share
+    // an exact PCM prefix. Restore before playback, edits or speed changes.
+    if (!local && entry.prefix) {
+      const {id:base, samples:count, pcm:expected} = entry.prefix;
+      if (!Object.hasOwn(this.assets,base) || this.assets[base].prefix ||
+          !Number.isSafeInteger(count) || count < 1 || count + samples.length !== Math.round(entry.duration * HZ))
+        throw Error('音声素材の共通部分を確認してください。');
+      const head = await this._clip(base);
+      if (head.length < count) throw Error('音声素材の冒頭が不足しています。');
+      const restored = new Float32Array(count + samples.length);
+      restored.set(head.subarray(0,count));
+      restored.set(samples,count);
+      const pcm = new DataView(new ArrayBuffer(restored.length*2));
+      for (let i=0; i<restored.length; i++) pcm.setInt16(i*2,Math.round(restored[i]*SCALE),true);
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',pcm.buffer));
+      if (Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('') !== expected)
+        throw Error('復元した音声と元の登録音声が一致しないため再生を中止しました。');
+      samples = restored;
     }
     if (local) {
       if (this.files.get(id) !== entry) throw Error('素材が変更されました。選び直してください。');
@@ -430,13 +473,47 @@ export class Player {
     this.onChange({state:job.state, elapsed:job.elapsed, duration:job.duration, message:error?.message || ''});
   }
 
+  // A 19-train, seven-language notice can run for more than ten minutes.
+  // Keep only one batch of decoded audio outside the bounded clip cache.
+  // Encode each batch into immutable Blob parts of ONE WAV. No media events
+  // or network fetches are required between phrases during playback.
+  async _noticeWav(job, tracks) {
+    if (!tracks?.length) throw Error('再生する音声を選択してください。');
+    const chunks = [];
+    let sampleCount = 0;
+    for (let base = 0; base < tracks.length; base += 4) {
+      if (this.job !== job || (job.guard && !job.guard())) throw aborted();
+      const group = tracks.slice(base, base + 4);
+      const decoded = await Promise.all(group.map(track => this._clip(track.id)));
+      if (this.job !== job) throw aborted();
+      for (let i = 0; i < group.length; i++) {
+        const track = group[i], first = base + i === 0, last = base + i + 1 === tracks.length;
+        if (!track.language || !Number.isFinite(track.gapMs) || track.gapMs < 0
+            || !Number.isFinite(track.guardMs) || track.guardMs < 0)
+          throw Error('案内の素材間の時間を確認してください。');
+        const pcm = digital(decoded[i], !first, !last, track.guardMs);
+        const leading = first ? 0 : Math.floor(track.gapMs * HZ / 1000);
+        const trailing = last ? Math.max(0, frames(650) - zerosAfter(pcm)) : 0;
+        const count = leading + pcm.length + trailing;
+        const chunk = new DataView(new ArrayBuffer(count * 2));
+        writeSamples(chunk, leading * 2, pcm);
+        chunks.push(new Blob([chunk.buffer]));
+        sampleCount += count;
+      }
+    }
+    const header = new DataView(new ArrayBuffer(44));
+    writeWavHeader(header, sampleCount);
+    return new Blob([header.buffer, ...chunks], {type:'audio/wav'});
+  }
+
   async _start(job, plan) {
-    const [, parts] = await Promise.all([this.unlock(), this._parts(plan)]);
+    const [, parts] = await Promise.all([this.unlock(),
+      plan?.notice ? this._noticeWav(job, plan.tracks) : this._parts(plan)]);
     if (this.job !== job) return;
     if (job.guard && !job.guard()) throw aborted();
-    const pcm = assemble(plan, parts);
-    job.duration = pcm.length / HZ;
-    job.url = URL.createObjectURL(wav(pcm));
+    const file = plan.notice ? parts : wav(assemble(plan, parts));
+    job.duration = (file.size - 44) / (HZ * 2);
+    job.url = URL.createObjectURL(file);
     const media = this.media;
     media.src = job.url;
     media.onplaying = () => { if (this.job === job) job.began = true; };

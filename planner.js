@@ -270,6 +270,7 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
         const [lead, end] = service.stem[language];
         codes = [lead, ...notice[language], end];
         delayJoin = !en;
+        if (delayJoin && notice.ja.length === 2) plan.delayPair = true;
       } else {
         codes = service[kind === 'approach' && minutes >= 3 ? 'lateApproach' : kind][language];
       }

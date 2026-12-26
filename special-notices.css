@@ -1,0 +1,94 @@
+/* Selectable announcements. Shared by the AIR and WEB free announcement panels. */
+.sn-folders, .special-notices {
+  --sn-hi: #72e6ce;
+  --sn-line: #40566b;
+  --sn-muted: #b9cad9;
+  --sn-field: #101c29;
+  color: #f0f6fb;
+  font-size: 14px;
+  min-width: 0;
+}
+.sn-folders {display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 16px}
+.sn-folders button, .special-notices button {
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--sn-line); border-radius:9px; color:inherit; font-weight:650;
+  background:#203144; padding:9px 15px; line-height:1.45; min-height:42px; cursor:pointer
+}
+.sn-folders button[aria-pressed=true], .special-notices .sn-tick:has(:checked) {
+  border-color:var(--sn-hi); color:var(--sn-hi); background:#143a39
+}
+.sn-folders button:hover, .special-notices button:hover:enabled {border-color:var(--sn-hi)}
+.special-notices button:disabled {opacity:.5; cursor:not-allowed}
+.special-notices :is(button, input, select):focus-visible, .sn-folders button:focus-visible {
+  outline:3px solid #a1ceff; outline-offset:3px
+}
+.special-notices {
+  background:#162330; border:1px solid var(--sn-line); border-radius:14px;
+  padding:clamp(12px, 2.1vw, 22px); margin-bottom:18px; overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums; line-height:1.65; container-type:inline-size
+}
+.sn-folders[hidden], .special-notices[hidden], #view-free .free-grid[hidden] {display:none!important}
+.special-notices .sn-header {display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; margin:0 0 16px}
+.special-notices .sn-header h3 {font-size:18px; margin:0}
+.special-notices .sn-header span {
+  border-radius:5px; padding:3px 8px; font-weight:600; font-size:12px;
+  background:#273d51; color:#c5e1ff
+}
+.special-notices .sn-header button {margin-left:auto; font-size:13px}
+.special-notices .sn-body, .special-notices .sn-fields, .special-notices .sn-option,
+.special-notices .sn-pair {display:grid; min-width:0; gap:12px; align-content:start}
+.special-notices .sn-body {grid-template-columns:minmax(0,1fr); gap:18px}
+.special-notices .sn-option {border-top:1px solid var(--sn-line); padding-top:14px}
+.special-notices .sn-pair {grid-template-columns:repeat(auto-fit, minmax(min(100%,260px),1fr))}
+.special-notices .sn-row {display:flex; align-items:flex-end; min-width:0; gap:8px}
+.special-notices .sn-row button {flex:none; min-height:46px; padding-inline:10px}
+.special-notices .sn-field {display:flex; flex-direction:column; align-items:stretch; width:100%; gap:4px; min-width:0; margin:0}
+.special-notices .sn-field span, .special-notices .sn-langs legend {
+  color:var(--sn-muted); font-size:13px; font-weight:650; padding:0
+}
+.special-notices .sn-field select {
+  width:100%; min-width:0; height:46px; padding:8px; font-size:15px; text-overflow:ellipsis;
+  border:1px solid var(--sn-line); border-radius:8px; background:var(--sn-field); color:#f4f8ff
+}
+.special-notices .sn-field select:has(option[value=""]:checked) {color:var(--sn-muted)}
+.special-notices .sn-langs {
+  display:flex; align-items:center; flex-wrap:wrap; gap:7px; min-width:0; border:0; padding:6px 0 0; margin:0
+}
+.special-notices .sn-tick {
+  display:inline-flex; align-items:center; justify-content:flex-start; cursor:pointer; gap:8px;
+  min-height:42px; padding:8px 12px; margin:0; font-size:14px; line-height:1.45;
+  color:#e6f0f9; border:1px solid var(--sn-line); border-radius:8px; background:#1d3041
+}
+.special-notices .sn-tick input {width:18px; height:18px; min-height:18px; flex:none; margin:0; accent-color:var(--sn-hi)}
+.special-notices .sn-add {justify-self:start; color:#a7d7ff}
+.special-notices .sn-review {border-top:1px solid var(--sn-line); margin-top:18px; padding-top:14px}
+.special-notices .sn-review h4 {margin:0 0 8px; font-size:15px}
+.special-notices .sn-review b {color:var(--sn-hi); font-size:13px}
+.special-notices .sn-review p {color:#f0f6fb; margin:2px 0 10px; font-size:15px; line-height:1.8}
+.special-notices .sn-review p[role=status] {color:var(--sn-muted); font-size:13px}
+.special-notices .sn-actions {display:flex; flex-wrap:wrap; justify-content:flex-end; gap:12px}
+.special-notices .sn-actions button {min-width:112px; min-height:48px; font-size:16px}
+.special-notices .sn-actions [data-sn-action=play] {
+  color:#062822; border-color:var(--sn-hi); background:var(--sn-hi)
+}
+.special-notices .sn-actions [data-sn-action=play]:enabled:hover {background:#a1f6df}
+@container (min-width:850px) {
+  .special-notices .sn-body {grid-template-columns:minmax(0,1fr) 262px; gap:24px}
+  .special-notices .sn-langs {align-content:start; border-left:1px solid var(--sn-line); padding-left:20px}
+}
+.special-notices .sn-full {display:none; font-size:13px; color:#c2d9ef}
+@container (max-width:470px) {
+  .special-notices .sn-full {display:block}
+  .special-notices .sn-header {gap:7px}
+  .special-notices .sn-header h3 {font-size:16px}
+  .special-notices .sn-header button {padding-inline:9px}
+  .special-notices .sn-field select {font-size:16px}
+  .special-notices .sn-actions button {flex:1; min-width:0}
+  .special-notices .sn-tick {padding:9px 10px}
+  .special-notices .sn-row {display:grid; gap:5px; grid-template-columns:minmax(0,1fr)}
+  .special-notices .sn-row button {justify-self:end; font-size:13px; min-height:40px}
+}
+
+.freeControls.sn-once {grid-template-columns:minmax(0,1fr)}
+.freeControls.sn-once .sliders {grid-column:1}
+.folderList [data-id^="notice/"] b {white-space:nowrap}

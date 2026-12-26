@@ -1,0 +1,291 @@
+// AIR and WEB share this file. The forms never mutate the train timetable.
+(() => {
+  'use strict';
+  const titles = {cancel:'運休', stop:'運転見合わせ', lost:'忘れ物'};
+  const languages = ['ja','en','zh','fr','ko','vi','id'];
+  const escape = value => String(value ?? '').replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const check = (ok, message) => {if (!ok) throw Error(message)};
+  const unavailable = '原稿または音声の登録を確認できません。再読み込みしてください。';
+  function validate(c) {
+    check(c?.version === 'notice-1' && languages.every(lang => c.languages?.[lang] && c.clips?.[lang])
+      && c.trains?.length && c.trains.every(t => t.id && t.label && !t.terminal)
+      && new Set(c.trains.map(t=>t.id)).size === c.trains.length
+      && ['reasons','stations','places','items','minutes'].every(k => c[k]?.length), unavailable);
+    return c;
+  }
+  function draft(kind) {
+    return {kind, trains:[''], reason:'', station:'', extra:false, other:'', status:'', minutes:'',
+      near:'', website:false, place:'', aboard:'', item:'', languages:['ja']};
+  }
+  // Each phrase is chosen once, then resolved in each selected language.
+  // AIR independently checks the choices, script and clip order before playback.
+  function phrases(c, form, ja) {
+    const {kind, trains, reason, station, extra, other, status, minutes, near, website,
+           place, aboard, item} = form;
+    const validTrain = id => c.trains.some(t => t.id === id && !t.terminal);
+    const validIndex = (list, n) => list.some((_, i) => String(i + 1) === n);
+    const rows = [];
+    const add = (key, gap = 0, comma = false) => rows.push({key, gap, comma});
+    const payload = {kind, languages:languages.filter(lang => form.languages.includes(lang))};
+    check(Object.hasOwn(titles, kind), unavailable);
+    if (kind === 'lost') {
+      add('lost');
+      if (place === 'train') {
+        check(validTrain(aboard), 'お忘れ物のあった列車を選んでください。');
+        add('aboard.' + aboard, 160);
+        payload.aboard = aboard;
+      } else {
+        check(validIndex(c.places, place), 'お忘れ物のあった場所を選んでください。');
+        add('place.' + place, 160);
+      }
+      check(validIndex(c.items, item), 'お忘れ物の種類を選んでください。');
+      add('item.' + item, 35);
+      add('desk', 40);
+      Object.assign(payload, {place, item});
+    } else {
+      check(trains.length && trains.every(validTrain), '対象列車を選んでください。');
+      check(new Set(trains).size === trains.length, '同じ列車は複数回指定できません。');
+      add('intro');
+      trains.forEach((id, i) => {
+        const last = i === trains.length - 1, conjunction = i > 0 && (ja ? i === 1 : last);
+        if (conjunction) add('and', 30);
+        add((last ? 'subject.' : 'train.') + id, i === 0 ? 160 : conjunction ? 10 : 85, i > 0 && !conjunction);
+      });
+      check(validIndex(c.reasons, reason), '理由を選んでください。');
+      add('reason.' + reason, 35);
+      Object.assign(payload, {trains:trains.slice(), reason, website});
+      if (kind === 'cancel') {
+        add('cancel', 30);
+      } else {
+        check(c.stations.includes(station), '運転を見合わせている駅を選んでください。');
+        add('stop.' + station, 30);
+        payload.station = station;
+      }
+      if (extra) {
+        check(validTrain(other) && !trains.includes(other), '追加で案内する別の列車を選んでください。');
+        check(['delay','hold'].includes(status), '追加列車の運行状況を選んでください。');
+        add('also', 185);
+        add('subject.' + other, 25);
+        payload.extra = {other, status};
+        if (status === 'delay') {
+          check(c.minutes.some(n => String(n) === minutes), '追加列車の遅れ時分を選んでください。');
+          add('delay.' + minutes, 35);
+          add('change', 10);
+          payload.extra.minutes = minutes;
+        } else {
+          check(!near || c.stations.includes(near), '駅名を確認してください。');
+          add(near ? 'hold.' + near : 'hold', 35);
+          add('resume', 35);
+          payload.extra.near = near;
+        }
+      }
+      if (website) add('website', 180);
+      add(kind === 'cancel' ? 'sorryCancel' : 'sorryDelay', 180);
+    }
+    check(payload.languages.length, '放送する言語を選んでください。');
+    return {rows, payload};
+  }
+  function compose(c, form) {
+    const {rows:ja, payload} = phrases(c, form, true);
+    const {rows:other} = phrases(c, form, false);
+    const tracks = [], scripts = {};
+    for (const lang of payload.languages) {
+      const rows = lang === 'ja' ? ja : other;
+      const sep = ['ja','zh'].includes(lang) ? '' : ' ';
+      let text = '';
+      rows.forEach(({key, gap, comma}, i) => {
+        const clip = c.clips[lang]?.[key];
+        check(clip?.id && clip.text?.trim(), c.languages[lang] + 'の' + unavailable);
+        tracks.push({id:clip.id, language:lang, guardMs:30, gapMs: i === 0 && tracks.length ? 600 : gap});
+        if (comma && !/[,、，]$/.test(text)) text += lang === 'ja' ? '、' : lang === 'zh' ? '，' : ',';
+        let phrase = clip.text.trim();
+        if (/^(train|subject)\./.test(key) && ['en','fr','vi','id'].includes(lang)) {
+          const start = /[.!?]$/.test(text);
+          phrase = (start ? phrase[0].toUpperCase() : phrase[0].toLowerCase()) + phrase.slice(1);
+        }
+        text += (i ? sep : '') + phrase;
+      });
+      scripts[lang] = text;
+    }
+    const text = Object.values(scripts).join('\n');
+    return {notice:true, title:titles[form.kind]+'案内', tracks, text, scripts, payload:{...payload, text, clips:tracks.map(t => t.id)}};
+  }
+
+  function checkBox(field, text, on, css='') {
+    return `<label class="sn-tick ${css}"><input type="checkbox" data-sn="${field}" ${on ? 'checked' : ''}><span>${escape(text)}</span></label>`;
+  }
+  const numbered = arr => arr.map((text, i) => [String(i + 1), text]);
+  function select(field, title, choices, value, hint='選択してください') {
+    const options = choices.map(([id, text, disabled]) => `<option value="${escape(id)}" ${value === id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${escape(text)}</option>`);
+    const selection = choices.find(([id]) => id === value)?.[1];
+    const fullLabel = selection?.length > 12 ? '<small class="sn-full">'+escape(selection)+'</small>' : '';
+    return `<label class="sn-field"><span>${escape(title)}</span><select data-sn="${field}"><option value="">${escape(hint)}</option>${options.join('')}</select>${fullLabel}</label>`;
+  }
+  function fields(c, f) {
+    const trainSelect = (name, title, value, used=[]) => select(name, title,
+      c.trains.map(t => [t.id, t.label, used.includes(t.id)]), value, '発時刻・行き先・列車を選択');
+    const station = (key, title, hint) => select(key,title,c.stations.map(s => [s,s+'駅付近']),f[key],hint);
+    if (f.kind === 'lost') {
+      return select('place', 'お忘れ物のあった場所', [['train','列車内'],...numbered(c.places)], f.place)
+        + (f.place === 'train' ? trainSelect('aboard','列車',f.aboard) : '')
+        + select('item', 'お忘れ物の種類', numbered(c.items), f.item);
+    }
+    let html = '';
+    f.trains.forEach((id, i) => {
+      const used = f.trains.filter((_, j) => i !== j);
+      if (f.extra) used.push(f.other);
+      html += `<div class="sn-row">${trainSelect('train-'+i, '対象列車 '+(i+1),id,used)}`;
+      if (f.trains.length > 1)
+        html += `<button type="button" data-sn-remove="${i}" aria-label="対象列車 ${i+1} を外す">外す</button>`;
+      html += '</div>';
+    });
+    if (f.trains.length + Number(f.extra) < c.trains.length) {
+      html += checkBox('add', '対象列車を追加（'+(f.trains.length+1)+'本目）', false, 'sn-add');
+    }
+    html += `<div class="sn-pair">${select('reason','理由',numbered(c.reasons),f.reason)}
+      ${f.kind === 'stop' ? station('station','運転見合わせの場所') : ''}</div>`;
+    if (f.trains.length === c.trains.length)
+      return html + checkBox('website','JR北海道のホームページを案内する',f.website);
+    html += '<div class="sn-option">' + checkBox('extra','「なお」に続けて別の列車を案内する',f.extra);
+    if (f.extra) {
+      html += trainSelect('other','追加で案内する列車',f.other,f.trains)
+        + '<div class="sn-pair">'
+        + select('status','追加列車の運行状況',[['delay','運転中・きっぷの変更案内'],['hold','運転見合わせ・再開時の案内']], f.status)
+        + (f.status === 'hold' ? station('near','運転見合わせの場所（任意）','駅名の案内なし')
+          : f.status === 'delay' ? select('minutes','遅れ時分',c.minutes.map(n => [String(n),Number(n) ? n+'分' : '遅れ時分の案内なし']),f.minutes) : '')
+        + '</div>';
+    }
+    return html + '</div>' + checkBox('website','JR北海道のホームページを案内する',f.website);
+  }
+
+  // Load only on opening a folder. Unavailable optional assets cannot prevent
+  // the desk from booting or block the scheduled announcement loop.
+  function create({load, play, context, report, stopPreview, changed = () => {}}) {
+    let host, form, catalog, stamp, serial = 0, pending = false;
+    async function open(node, kind) {
+      if (node === host && kind && form?.kind === kind && stamp === context()) return;
+      const rev = ++serial;
+      if (host) {
+        if (pending) changed();
+        host.onchange = host.onclick = null;
+        host.hidden = true;
+        host.replaceChildren();
+      }
+      host = node;
+      form = null;
+      pending = false;
+      if (!host || !kind) return;
+      host.hidden = false;
+      host.textContent = '案内を読み込んでいます…';
+      try {
+        catalog = catalog || validate(await load());
+        if (rev !== serial || !host.isConnected) return;
+        form = draft(kind);
+        stamp = context();
+        host.onchange = change;
+        host.onclick = click;
+        render();
+      } catch (err) {
+        if (rev !== serial) return;
+        form = null;
+        host.textContent = err.message || unavailable;
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = '再読み込み';
+        retry.onclick = () => open(node, kind);
+        host.append(' ',retry);
+      }
+    }
+    function render(focus) {
+      const c = catalog, f = form;
+      let plan, issue;
+      try {plan = compose(c, f)} catch (err) {issue = err.message}
+      const scripts = plan && Object.entries(plan.scripts).map(([lang,text]) =>
+        `<div><b>${escape(c.languages[lang])}</b><p lang="${lang}">${escape(text)}</p></div>`).join('');
+      const langs = languages.map(lang => checkBox('lang-'+lang,c.languages[lang],f.languages.includes(lang))).join('');
+      host.innerHTML = `<div class="sn-header"><h3>${titles[f.kind]}案内</h3><span>手動・1回</span>
+        <button type="button" data-sn-action="reset" aria-label="選択をクリア">クリア</button></div>
+        <div class="sn-body"><div class="sn-fields">${fields(c,f)}</div>
+        <fieldset class="sn-langs"><legend>放送する言語（表示順）</legend>${langs}</fieldset></div>
+        <div class="sn-review">${scripts ? '<h4>放送原稿</h4>'+scripts : ''}
+          <p role="status">${escape(issue || '内容を確認し、必要に応じて試聴してください。')}</p>
+          <div class="sn-actions"><button type="button" data-sn-action="preview" ${plan && !pending ? '' : 'disabled'}>試聴</button>
+          <button type="button" data-sn-action="play" ${plan && !pending ? '' : 'disabled'}>放送</button></div></div>`;
+      if (focus) host.querySelector('[data-sn="'+focus+'"]')?.focus({preventScroll:true});
+    }
+    function stale() {
+      if (context() === stamp) return false;
+      open(host, form.kind);
+      report('日付または放送時計が変わりました。内容を選び直してください。');
+      return true;
+    }
+    function change(event) {
+      const input = event.target, key = input.dataset.sn;
+      if (!key || stale()) return;
+      let focus = key;
+      if (key === 'add') {
+        focus = 'train-' + form.trains.length;
+        form.trains.push('');
+      } else if (key.startsWith('train-')) {
+        form.trains[Number(key.slice(6))] = input.value;
+      } else if (key.startsWith('lang-')) {
+        const current = new Set(form.languages), lang = key.slice(5);
+        if (input.checked) current.add(lang); else current.delete(lang);
+        form.languages = [...current];
+      } else {
+        form[key] = input.type === 'checkbox' ? input.checked : input.value;
+        if (key === 'extra') Object.assign(form,{other:'',status:'',minutes:'',near:''});
+        if (key === 'status' || key === 'other') Object.assign(form,{minutes:'',near:''});
+        if (key === 'place') form.aboard = '';
+      }
+      serial++;
+      pending = false;
+      changed();
+      render(focus);
+    }
+    async function click(event) {
+      const button = event.target.closest('button');
+      if (!button || stale()) return;
+      const action = button.dataset.snAction;
+      if (action === 'reset' || button.hasAttribute('data-sn-remove')) {
+        if (action === 'reset') form = draft(form.kind);
+        else form.trains.splice(Number(button.dataset.snRemove), 1);
+        serial++;
+        pending = false;
+        changed();
+        render('train-0');
+        return;
+      }
+      if (pending === 'preview' && action === 'preview' && stopPreview) {
+        stopPreview();
+        return;
+      }
+      if (pending || !['preview','play'].includes(action)) return;
+      const rev = ++serial;
+      const valid = () => rev === serial && stamp === context() && host.isConnected && !host.hidden;
+      try {
+        const plan = compose(catalog,form);
+        pending = action;
+        host.querySelectorAll('.sn-actions button').forEach(b => {
+          const canStop = stopPreview && action === 'preview' && b.dataset.snAction === 'preview';
+          b.disabled = !canStop;
+          if (canStop) b.textContent = '試聴を停止';
+        });
+        await play(plan, action === 'preview', valid);
+      } catch (err) {
+        if (err.name !== 'AbortError') report(err.message || unavailable);
+      } finally {
+        if (rev === serial) {
+          pending = false;
+          host.querySelectorAll('.sn-actions button').forEach(b => {
+            b.disabled = false;
+            if (b.dataset.snAction === 'preview') b.textContent = '試聴';
+          });
+        }
+      }
+    }
+    return {open};
+  }
+  globalThis.SpecialNotices = {create, titles, compose, draft, validate};
+})();
