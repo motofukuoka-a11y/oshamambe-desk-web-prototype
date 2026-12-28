@@ -1348,7 +1348,7 @@ async function extension(name,expectedVersion=version){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r20',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r22',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return data.version===expectedVersion?data:null;
@@ -1360,7 +1360,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r20',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r22',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
