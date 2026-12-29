@@ -1,4 +1,4 @@
-import {validLanguage,addLanguages,delayKeys,gateDelayText,maxDelayMinutes,connectionVoice} from './planner.js?v=20261216-six-1-r18';
+import {urgentPlan,validLanguage,addLanguages,delayKeys,gateDelayText,maxDelayMinutes,connectionVoice} from './planner.js?v=20261216-six-1-r32';
 
 // A route belongs to a single originating train and, for a transfer, one
 // outbound train. Neither the selected tab nor the arrival checkboxes own it.
@@ -10,7 +10,11 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
   const scripts=new Map(catalog?.materials?.map(m=>[m.id,m.text]));
   let timer,alarm=Infinity;
   const bar=document.getElementById('repeatRunning');
-  const label=r=>r.target?'乗換繰り返し':'改札繰り返し';
+  const label=r=>{
+    if(!r.target)return '改札繰り返し';
+    const action=getConfig()[r.from.id]?.urgency?.[r.target];
+    return action?'お急ぎ（'+(action==='arrival'?'到着':'発車')+'）':'乗換繰り返し';
+  };
   const describe=r=>(r.target?r.from.time+' → ':'')+r.to.label+' ／ '+label(r);
   const auto=()=>[...routes.values()].some(r=>r.job);
   const getRoute=(from,target)=>{
@@ -37,10 +41,21 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
   }
   function plan(r){
     if(!table||!catalog)throw Error('繰り返し音声の目録を取得できません。再読み込みしてください。');
+    if(!trains.has(r.from.id)||!trains.has(r.to.id)||
+        (r.target&&!trains.get(r.from.id).connections.includes(r.target)))
+      throw Error('運休または本日の対象外の列車です。');
     const c=getConfig(),to=r.to,n=c[to.id].platform,language=c[r.from.id].lang;
     if(to.terminal||(r.target&&!r.from.connections.includes(to.id))||!validLanguage(language))
       throw Error('繰り返し放送の対象列車と言語を確認してください。');
     if(![1,2,3,4].includes(n))throw Error('乗り場は1〜4番で選択してください。');
+    if(to.temporary&&!r.target)return to.extra.plan('gate',c[to.id],language);
+    const urgency=r.target&&c[r.from.id].urgency?.[r.target];
+    if(urgency){
+      const urgent=urgentPlan(catalog,to,urgency,n,language);
+      if(urgent.tracks.some(track=>!Object.hasOwn(assets,track.id)))
+        throw Error('お急ぎ音声が未登録です。画面を再読み込みしてください。');
+      return urgent;
+    }
     const pair=table[r.target?'transfer':'gate']?.[to.id]?.[n];
     // Keep the scheduled departure time even after a gate time change or delay.
     const [h,m]=to.time.split(':').map(Number);
@@ -140,7 +155,7 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
     const active=[...routes.values()].filter(r=>r.job);
     schedule(active);
     bar.hidden=!active.length;
-    const signature=active.map(r=>r.key).join(',');
+    const signature=active.map(r=>r.key+'-'+label(r)).join(',');
     if(signature!==bar.dataset.signature){
       bar.dataset.signature=signature;
       bar.innerHTML=active.map(r=>`<div><span>${esc(describe(r))}</span><strong data-repeat-countdown></strong>
@@ -159,6 +174,19 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
     r.job=null;
     if(pending)abortPending(pending);
     releaseIdle();
+    paint();
+  }
+  function prune(){
+    for(const [key,r] of routes){
+      const from=trains.get(r.from.id),to=trains.get(r.to.id);
+      if(!from||!to||(r.target&&!from.connections.includes(r.target))){
+        disable(r);
+        routes.delete(key);
+      }else{
+        r.from=from;
+        r.to=to;
+      }
+    }
     paint();
   }
   const intervals=()=>new Map([...routes].map(([id,r])=>[id,r.seconds]));
@@ -291,5 +319,5 @@ export function makeRepeats({trains,table,assets,catalog,getConfig,player,sound,
       if(r.job===job){disable(r);throw error}
     }finally{releaseIdle()}
   }
-  return {card,plan,change,action,paint,tick,reset,auto,intervals};
+  return {card,plan,change,action,paint,tick,reset,prune,auto,intervals};
 }

@@ -1,4 +1,4 @@
-import {availableDelays, delayDuration, maxDelayMinutes, languages, validLanguage} from './planner.js?v=20261216-six-1-r18';
+import {availableDelays, delayDuration, maxDelayMinutes, languages, validLanguage, temporaryNoticeIssue} from './planner.js?v=20261216-six-1-r32';
 
 export const gateWaitTitle='改札お待ちください放送';
 const endings={wait:'改札開始までお待ちください',resume:'運転再開時に放送でご案内'};
@@ -13,12 +13,18 @@ function options(c){
 export function gateWaitPlan(catalog,train,c){
   if(!train||train.terminal||!catalog.trains.some(t=>t.id===train.id&&!t.terminal))
     throw Error('改札前の案内は発車する列車のみ対象です。');
+  if(train.temporary){
+    train=catalog.trains.find(t=>t.id===train.id);
+    const issue=temporaryNoticeIssue(catalog,train,c);
+    if(issue)throw Error(issue);
+  }
   const table=catalog.gateWait;
   if(!table?.clips||!Array.isArray(table.stations))throw Error(missing);
   const {mode,station,ending}=options(c);
   if(!['delay','stop'].includes(mode)||!Object.hasOwn(endings,ending))
     throw Error('運行状況と結びの案内を選択してください。');
   const stopped=mode==='stop',reason=stopped?c.gateWait.reason:c.reason;
+  if(train.temporary&&reason!==c.reason)throw Error('AIRの登録内容と理由が一致しません。');
   if(reason!==''&&!catalog.reasons.includes(reason))throw Error('遅れ理由を選択してください。');
   if(stopped){
     if(!station||!table.stations.includes(station))throw Error('運転を見合わせている駅を選択してください。');
@@ -58,7 +64,7 @@ export function gateWaitPlan(catalog,train,c){
       words.push(script);
     }
     add(local?.intro,'intro');
-    add(train.num?old('train',train.id):local?.['train.'+train.id],'train');
+    add(train.temporary?[train.extra.titles[lang]]:train.num?old('train',train.id):local?.['train.'+train.id],'train');
     if(ja&&reason)add(old('reason',reason),'reason');
     // A stopped train has no running-time estimate. Do not read its previous
     // late-running notice, even when it is still used by the scheduled gate.
@@ -84,23 +90,29 @@ export function makeGateWait({catalog,assets,icon=()=>'',btn,opt,esc,modal,close
   function card(t,c){
     if(t.terminal)return '';
     const settings=options(c),stopped=settings.mode==='stop';
-    const ready=stopped||c.delay>0;
+    const issue=temporaryNoticeIssue(catalog,t,c);
+    const blocked=t.temporary&&!stopped&&!availableDelays(catalog,c.reason).includes(c.delay);
+    const ready=!issue&&!blocked&&(stopped||c.delay>0);
+    const help=issue||(t.temporary?'AIRで登録済みの遅れ時分を設定して再度読み込むか、案内設定で見合わせ駅を選択してください。':
+      '案内設定で遅れ時分または運転見合わせ駅を指定してください。');
     const reason=stopped?settings.reason:c.reason;
     const state=stopped?settings.station+'駅で運転見合わせ':delayDuration(c.delay)+'遅れ';
     const actions=[['script','原稿','text','plain'],['preview','試聴','phones',''],['play','放送','play','play']];
     return `<div class="action gateWait" data-stage="gateWait">
       <div class="gwTitle"><strong>${icon('hourglass')}${gateWaitTitle}</strong><small>随時</small>
-        ${btn('gateSettings','案内設定','settings','gwSettings','aria-haspopup="dialog"')}</div>
+        ${btn('gateSettings','案内設定','settings','gwSettings','aria-haspopup="dialog"'+(issue?' disabled':''))}</div>
       <div class="buttonRow">${actions.map(([action,label,icon,style])=>btn(action,label,icon,style,
         'data-kind="gateWait" aria-label="'+gateWaitTitle+'の'+label+'"'+(ready?'':' disabled'))).join('')}</div>
       <small class="gwStatus">${ready?'<b>'+esc(state)+'</b>　'+(reason?esc(reason)+' ／ ':'')+endings[settings.ending]:
-        '案内設定で遅れ時分または運転見合わせ駅を指定してください。'}</small>
+        esc(help)}</small>
       ${stopped?'<small class="gwWarning">自動放送は設定どおりに動作します。改札開始時刻と自動設定をご確認ください。</small>':''}
     </div>`;
   }
 
   function edit(t,c){
     if(t.terminal||!Array.isArray(catalog.gateWait?.stations))throw Error(missing);
+    const issue=temporaryNoticeIssue(catalog,t,c);
+    if(issue)throw Error(issue);
     const settings=options(c),held=settings.mode==='stop';
     modal(gateWaitTitle,`<p class="dialogTrain">${esc(t.label)}</p>
       <div id="gwForm">
@@ -130,8 +142,8 @@ export function makeGateWait({catalog,assets,icon=()=>'',btn,opt,esc,modal,close
       const mode=el('Mode').value,stop=mode==='stop',ending=el('End').value,reason=el('Reason').value;
       const next={...c,gateWait:{mode,ending}};
       if(stop){
-        Object.assign(next.gateWait,{reason,station:el('Station').value});
-      }else{
+        Object.assign(next.gateWait,{reason:t.temporary?c.reason:reason,station:el('Station').value});
+      }else if(!t.temporary){
         next.delay=el('Delay').valueAsNumber;
         next.reason=reason;
         if(next.delay!==c.delay||reason!==c.reason)delete next.platformDelay;
@@ -140,16 +152,19 @@ export function makeGateWait({catalog,assets,icon=()=>'',btn,opt,esc,modal,close
     }
     function validate(){
       const next=read(),stop=next.gateWait.mode==='stop';
-      el('Delay').disabled=el('Delay').parentElement.hidden=stop;
+      el('Delay').parentElement.hidden=stop;
+      el('Delay').disabled=stop||!!t.temporary;
+      el('Reason').disabled=!!t.temporary;
       el('Station').disabled=el('Station').parentElement.hidden=!stop;
       el('Range').hidden=stop;
       if(!stop)el('Range').textContent='登録済みの遅れ時分　'+ranges(availableDelays(catalog,next.reason));
-      el('Scope').textContent=stop?
+      el('Scope').textContent=t.temporary?
+        '遅れ時分と理由はAIRの登録内容を使います。運転見合わせを選ぶと遅れ時分は読み上げません。見合わせ設定は再読み込みで解除されます。':stop?
         '見合わせ駅と理由はこの案内だけに使い、遅れ時分は読み上げません。見合わせ設定は再読み込みで解除されます。':
         '遅れ時分と理由はこの列車のほかの放送にも反映します。';
       try{
         const p=gateWaitPlan(catalog,t,next);
-        if(p.tracks.some(x=>!Object.hasOwn(assets,x.id)))throw Error(missing);
+        if(p.tracks.some(x=>!Object.hasOwn(assets,x.id)&&!t.extra?.audio.has(x.id)))throw Error(missing);
         el('Error').textContent='';
         el('Apply').disabled=false;
         return next;

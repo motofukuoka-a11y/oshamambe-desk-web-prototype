@@ -43,12 +43,14 @@ function append(plan, code, records, clock = false) {
   });
 }
 
-export function addLanguages(catalog, plan, lang, keys) {
+export function addLanguages(catalog, plan, lang, keys, temporaryTrain = null) {
   for (const code of lang.split('-')) {
     if (code === 'ja' || code === 'en') continue;
     const clips = catalog.multi?.clips?.[code];
     for (const key of keys) {
-      append(plan, code, clips?.[key], key.startsWith('hour.') || key.startsWith('minute.'));
+      const records = temporaryTrain && key === 'train.'+temporaryTrain.id ?
+        [temporaryTrain.extra.titles[code]] : clips?.[key];
+      append(plan, code, records, key.startsWith('hour.') || key.startsWith('minute.'));
     }
   }
   return plan;
@@ -84,23 +86,44 @@ export function freePlan(catalog, item, lang) {
   return plan;
 }
 
-// Use the reviewed free recordings only for the four opposing services.
+// Use the reviewed free recordings for all expresses on their normal platforms.
 // Their spoken platforms are fixed. Never substitute the other direction.
 const hakodate = {platform:1, dest:'函館', voice:'cad01334b5bd9692',
   clips:{ja:'09a58cb1568f2cd0', en:'2f59b51967dc07d0', zh:'8bc83288ace94d55', fr:'82f7ee62682ee280', ko:'9dcdf7703364cace', vi:'c57323a7660affcb'}};
 const sapporo = {platform:2, dest:'札幌', voice:'46c081fec86b9eb2',
   clips:{ja:'7faf9b0c0a302c2e', en:'1cc849a4088604b5', zh:'82d77bfbc04b0a12', fr:'d6447b6c14eee543', ko:'d7080bf8f9f276ab', vi:'562a3c2a89cf3888'}};
-const directions = new Map([['3D',sapporo],['4D',hakodate],['8D',hakodate],['9D',sapporo]]);
 export function hasDirection(train) {
-  return !train.terminal && directions.has(train.id);
+  return !!train && !train.terminal && Number.isInteger(train.num) && train.num>0 &&
+    ['函館','札幌'].includes(train.dest) && (train.id===train.num+'D'||train.temporary===true);
+}
+
+function fixedStationPlan(catalog, key, lang, validate) {
+  if (!validLanguage(lang)) throw Error('放送言語を確認してください。');
+  const result={tracks:[],text:'',smooth:true,join:'arrival'};
+  for(const code of lang.split('-')){
+    const item=catalog.deskClips?.[code]?.[key];
+    if(!item?.text || !validate(item.text,code))
+      throw Error(languages[code]+'の登録内容を確認できません。画面を再読み込みしてください。');
+    append(result,code,[item]);
+  }
+  return result;
 }
 
 function directionPlan(catalog, train, location, lang) {
-  const fixed = directions.get(train.id);
-  if (!fixed || train.dest !== fixed.dest || train.id !== train.num+'D')
-    throw Error('列車と行き先が録音に一致しません。');
-  if (location !== fixed.platform)
-    throw Error('現在は'+location+'番乗り場です。録音は'+fixed.platform+'番乗り場のため使用できません。');
+  if (!hasDirection(train)) throw Error('列車と行き先を確認してください。');
+  const fixed=train.dest==='函館'?hakodate:sapporo;
+  if (location !== fixed.platform) {
+    const marker={
+      ja:location+'番乗り場の列車は'+train.dest+'行きです。',
+      en:'Platform '+location+' is bound for '+(fixed===hakodate?'Hakodate':'Sapporo'),
+      zh:'一二三四'[location-1]+'号站台的列车开往'+(fixed===hakodate?'函馆':'札幌'),
+      fr:'voie '+['une','deux','trois','quatre'][location-1]+' est à destination de '+(fixed===hakodate?'Hakodate':'Sapporo'),
+      ko:'일이삼사'[location-1]+' 번 승강장의 열차는 '+(fixed===hakodate?'하코다테':'삿포로')+'행',
+      vi:'sân ga số '+location+' đi '+(fixed===hakodate?'Hakodate':'Sapporo')
+    };
+    return fixedStationPlan(catalog,'direction.'+fixed.platform+'.'+location,lang,
+      (text,code)=>text.includes(marker[code]));
+  }
   const item = catalog.free.find(row => row.id === fixed.voice);
   const title = location+'番乗り場は'+train.dest+'行きです。';
   if (item?.lang !== 'ja-en' || item.title.normalize('NFKC') !== title ||
@@ -116,9 +139,24 @@ function directionPlan(catalog, train, location, lang) {
   return plan;
 }
 
+// These are fixed crossing warnings. Their track is independent of the selected train.
+const freightIds = {1:'2b2bb17404a5918b',2:'f72896ba465bfca0'};
+export function freightPlan(catalog,n,mode) {
+  if(![1,2].includes(n)||!validLanguage(mode))throw Error('貨物注意放送の乗り場と放送言語を確認してください。');
+  const item = catalog.free.find(r=>r.id===freightIds[n]);
+  if(!item?.text?.normalize('NFKC').startsWith(n+'番乗り場ご注意ください。貨物列車が通過します。'))
+    throw Error('貨物注意放送の乗り場と登録音声が一致しません。');
+  const result=freePlan(catalog,item,mode);
+  const paragraphs=result.text.normalize('NFKC').split('\n');
+  if(paragraphs.length!==mode.split('-').length || paragraphs.some(line=>line.match(/\d+/g)?.join(',')!==String(n)))
+    throw Error('貨物注意放送の乗り場番号を照合できません。');
+  return result;
+}
+
 function indexFor(catalog) {
-  if (!indices.has(catalog)) {
+  if (indices.get(catalog)?.roster !== catalog.trains) {
     indices.set(catalog, {
+      roster: catalog.trains,
       trains: new Map(catalog.trains.map(t => [t.id, t])),
       clips: new Map(catalog.materials.map(m => [m.id, m])),
       room: new Set(catalog.roomEdges)
@@ -161,6 +199,19 @@ export function connectionDirection(from, to, arriving = from.platform, departin
   return !from.num && !to.num ? 'opposite' : 'direct';
 }
 
+export function temporaryNoticeIssue(catalog,train,c,lang=c.lang){
+  if(!train?.temporary)return '';
+  const extra=train.extra;
+  if(!extra||!validLanguage(lang)||lang.split('-').some(code=>!extra.audio.has(extra.titles?.[code]?.id)))
+    return '列車名の音声が必要です。AIRから再度書き出し、列車追加・削除で読み込んでください。';
+  const source=extra.cfg;
+  if(c.platform!==source.platform||c.delay!==source.delay||c.reason!==source.reason)
+    return 'AIRから読み込んだ乗り場・遅れと一致しません。列車データを再度読み込んでください。';
+  if(c.reason&&!catalog.reasons.includes(c.reason))
+    return 'この理由の音声は未登録です。AIRで登録済みの理由を指定し、再度読み込んでください。';
+  return '';
+}
+
 function platformDelayPlan(catalog, train, location, minutes, reason, lang, options = {}) {
   if (!train.num) throw Error('ホームへ遅れ案内は特急列車のみです。');
   if (!minutes) throw Error('遅れ時分を設定してください。');
@@ -183,7 +234,7 @@ function platformDelayPlan(catalog, train, location, minutes, reason, lang, opti
     let text = '';
     // Use the same records for the visible script, preview and actual playback.
     function add(key, expected, gapMs = 90, separator = en ? ' ' : '') {
-      const clip = parts?.[key];
+      const clip = train.temporary && key === 'train-'+train.id ? train.extra.titles[language] : parts?.[key];
       if (!clip?.id || !clip.text) throw Error('ホームへ遅れ案内の音声が未登録です。画面を再読み込みしてください。');
       if (clip.text !== expected) throw Error('ホームへ遅れ案内の原稿と設定が一致しません。画面を再読み込みしてください。');
       const clock = key.startsWith('hour-') || key.startsWith('minute-');
@@ -219,13 +270,69 @@ function platformDelayPlan(catalog, train, location, minutes, reason, lang, opti
     keys.push('eta', 'hour.'+hour, 'minute.'+minute);
   }
   keys.push('end');
-  return addLanguages(catalog,{tracks, text:paragraphs.join('\n'), join:'platformDelay'},lang,keys);
+  return addLanguages(catalog,{tracks, text:paragraphs.join('\n'), join:'platformDelay'},lang,keys,train.temporary?train:null);
+}
+
+// The arrival announcement and its independent repeat both resolve the same
+// two whole sentences. The number spoken is today's departure platform.
+function urgentRecords(catalog, train, action, n, code) {
+  if (!['arrival','departure'].includes(action) || ![1,2,3,4].includes(n))
+    throw Error('乗換案内の到着・発車と乗り場を確認してください。');
+  const bank = catalog.deskClips?.[code];
+  const start = bank?.['rush.'+action+'.'+train.id], end = bank?.['rush.platform.'+n];
+  if (!start?.text || !end?.text || !start.id || !end.id)
+    throw Error(languages[code]+'のお急ぎの音声が未登録です。画面を再読み込みしてください。');
+  const [h,m] = train.time.split(':').map(Number), mm = train.time.slice(3);
+  const name = (train.route_prefix||'')+train.dest+'行き'+(train.num?'特急北斗'+train.num+'号':'普通列車');
+  const departure = action==='departure';
+  const timing = {
+    ja:[h+'時'+m+'分発、'+name, departure?'はまもなくの発車です。':'はまもなくの到着です。',n+'番乗り場へお急ぎください。'],
+    en:[(h%12||12)+':'+mm+(h<12?' AM':' PM'), departure?'will depart shortly.':'will arrive shortly.', 'Platform '+n+' '],
+    zh:[h+'点'+mm+'分',departure?'即将发车。':'即将到站。',n+'号站台'],
+    fr:[h+' h '+mm, departure?'va bientôt partir.':'va bientôt entrer en gare.', 'voie '+n+'.'],
+    ko:[h+'시 '+m+'분', departure?'곧 출발합니다.':'곧 도착합니다.',n+'번 승강장'],
+    vi:[train.time, departure?'sắp khởi hành.':'sắp vào ga.', 'sân ga số '+n+'.']
+  }[code];
+  if (!timing || !start.text.includes(timing[0]) || !start.text.endsWith(timing[1]) ||
+      !end.text.includes(timing[2]) || end.text.match(/[0-9]+/g)?.join(',')!==String(n))
+    throw Error('お急ぎ原稿の列車・乗り場が現在の設定と一致しません。');
+  return [start,end];
+}
+
+export function urgentPlan(catalog, train, action, n, mode) {
+  if (!validLanguage(mode)) throw Error('放送言語を確認してください。');
+  const plan = {tracks:[], text:'', smooth:true, join:'arrival'};
+  for (const code of mode.split('-')) append(plan,code,urgentRecords(catalog,train,action,n,code));
+  return plan;
+}
+
+// Mixed normal/urgent transfers retain the original order and include one
+// introduction per selected language, after all the arrival sections.
+function appendTransfers(catalog, plan, source, choices, mode) {
+  const {clips} = indexFor(catalog);
+  for (const code of mode.split('-')) {
+    const primary = code === 'ja' || code === 'en', table = catalog.multi?.clips?.[code];
+    const intro = primary ? [clips.get(catalog.transfer.intro[code])] : table?.connections;
+    append(plan,code,intro);
+    for (const {next,n,side,action} of choices) {
+      if (action) append(plan,code,urgentRecords(catalog,next,action,n,code));
+      else if (primary) {
+        const id = catalog.transfer[next.id+'-'+side+'-'+n]?.[code];
+        const actual = code === 'ja' ? connectionVoice(catalog,source,id,clips.get(id)?.text) : id;
+        append(plan,code,[clips.get(actual)]);
+      } else {
+        append(plan,code,table?.['transfer.'+next.id]);
+        append(plan,code,table?.['route.'+side+'.'+n]);
+      }
+    }
+  }
+  return plan;
 }
 
 export function buildPlan(catalog, trainId, kind, config = {}, lang) {
   const {trains, clips, room} = indexFor(catalog);
   const train = trains.get(trainId);
-  if (!train || !['start','platformDelay','during','soon','approach','arrival','direction'].includes(kind)) {
+  if (!train || !['start','platformDelay','during','soon','approach','door','arrival','direction'].includes(kind)) {
     throw Error('対象の列車と放送種別を確認してください。');
   }
   if (train.terminal && kind !== 'arrival') throw Error('長万部止まりは到着放送のみです。');
@@ -236,8 +343,17 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
   const reason = local.reason ?? '';
   lang ??= local.lang ?? 'ja';
   if (!validLanguage(lang)) throw Error('放送言語を確認してください。');
-  if (!Number.isInteger(minutes) || minutes < 0 || minutes > (train.terminal ? 999 : maxDelayMinutes))
+  if (train.temporary && kind === 'platformDelay') {
+    const issue=temporaryNoticeIssue(catalog,train,local,lang);
+    if(issue)throw Error(issue);
+  } else if (train.temporary && kind !== 'door' && kind !== 'direction') return train.extra.plan(kind, local, lang);
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > (train.temporary || train.terminal ? 999 : maxDelayMinutes))
     throw Error('遅れ時分を確認してください。');
+  if (kind === 'door') {
+    if (!train.num || train.terminal) throw Error('停車時間案内は特急列車専用です。');
+    return fixedStationPlan(catalog,'door',lang,
+      (text,code)=>code!=='ja'||text==='停車時間はわずかとなります。お近くのドアからご乗車ください。');
+  }
   if (kind === 'direction') return directionPlan(catalog, train, location, lang);
   if (kind === 'platformDelay')
     return platformDelayPlan(catalog, train, location, minutes, reason, lang, local.platformDelay);
@@ -284,15 +400,22 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
     keys.push(train.num ? 'arrival.express' : 'arrival.local');
     if (late) keys.push('apology');
 
-    const transfers = [], transferKeys = [];
+    const transfers = [], transferKeys = [], choices = [];
     for (const target of train.connections) {
       if (local.connections?.[target] === false) continue;
       const next = trains.get(target);
+      if (!next) continue;
       const n = platform(next, config);
       const side = connectionDirection(train, next, location, n);
+      choices.push({next,n,side,action:local.urgency?.[target]});
       if (!transfers.length) transferKeys.push('connections');
       transferKeys.push('transfer.'+target,'route.'+side+'.'+n);
       transfers.push(catalog.transfer[target+'-'+side+'-'+n]);
+    }
+    if (choices.some(choice=>choice.action)) {
+      for (const language of primary) addPrimary(language, base[language]);
+      addLanguages(catalog,plan,lang,keys);
+      return appendTransfers(catalog,plan,trainId,choices,lang);
     }
     function transferIds(language) {
       if (!transfers.length) return [];

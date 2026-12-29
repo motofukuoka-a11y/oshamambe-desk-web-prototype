@@ -1,9 +1,10 @@
-import {Player} from './player.js?v=20261216-six-1-r16';
-import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r18';
-import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r5';
-import {buildPlan,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,hasDirection} from './planner.js?v=20261216-six-1-r18';
-import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r18';
-import {icon} from './icons.js?v=20261216-six-1-r5';
+import {activeRoster,readTemporary,expireTemporary,keepTemporary,loadTemporary} from './train-ops.js?v=20261216-six-1-r32';
+import {Player} from './player.js?v=20261216-six-1-r32';
+import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r32';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r32';
+import {buildPlan,temporaryNoticeIssue,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,freightPlan,hasDirection} from './planner.js?v=20261216-six-1-r32';
+import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r32';
+import {icon} from './icons.js?v=20261216-six-1-r32';
 const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,10 +28,10 @@ const now=()=>Date.now()+offset;
 q.observed=minuteStart(now());
 const conf=()=>config[current];
 const train=()=>trains.get(current);
-const stageLabel=k=>k==='gateWait'?gateWaitTitle:k==='direction'?'行き先案内':labels[k];
+const stageLabel=k=>k==='gateWait'?gateWaitTitle:k==='direction'?'行き先案内':k==='door'?'停車時間案内':labels[k];
 function plan(t,k,lang){
   const p=k==='gateWait'?gateWaitPlan(cat,t,config[t.id]):buildPlan(cat,t.id,k,config,lang);
-  if(p.tracks.some(track=>!Object.hasOwn(assets,track.id)))
+  if(p.tracks.some(track=>!Object.hasOwn(assets,track.id)&&!player.files.has(track.id)))
     throw Error(stageLabel(k)+'の音声が未登録です。画面を再読み込みしてください。');
   return p;
 }
@@ -59,6 +60,137 @@ function showError(err){
     box.textContent=msg;
   }else toast(msg,true);
 }
+
+const freshOps=()=>({cancelled:new Set(),extras:new Map()});
+let regular,ops=freshOps(),pendingImport;
+const registry=()=>[...regular,...ops.extras.values()];
+const dailyRecord=()=>({cancelled:[...ops.cancelled],extras:[...ops.extras].map(([id,t])=>[id,t.extra.ref])});
+const readExtra=file=>readTemporary(file,day,{defaults,validLanguage,gateTimes});
+
+function applyRoster(){
+  cat.trains=activeRoster(regular,ops);
+  trains.clear();
+  for(const t of cat.trains)trains.set(t.id,t);
+  repeatUI?.prune();
+  if(current&&!trains.has(current))current=cat.trains[0]?.id;
+  const files=new Map();
+  for(const t of ops.extras.values())for(const [id,blob] of t.extra.audio)files.set(id,blob);
+  for(const id of player.files.keys())if(id.startsWith('extra-')&&!files.has(id))player.removeFile(id);
+  for(const [id,blob] of files)if(!player.files.has(id))player.addFile(id,blob);
+}
+function resetRoster(){
+  ops=freshOps();pendingImport=null;
+  applyRoster();
+  current??=cat.trains[0]?.id;
+  if(!clockTest)expireTemporary(dayKey(now())).catch(()=>{});
+}
+async function restoreRoster(record,saved){
+  let valid=true;
+  ops=freshOps();
+  const missing=[];
+  for(const entry of Array.isArray(record?.extras)?record.extras:[]){
+    try{
+      const [id,ref]=entry;
+      const t=await readExtra(await loadTemporary(ref,day));
+      if(t.id!==id||!saved?.[id])throw Error();
+      t.extra.ref=ref;
+      ops.extras.set(id,t);
+    }catch{valid=false;missing.push(entry?.[0])}
+  }
+  for(const id of Array.isArray(record?.cancelled)?record.cancelled:[]){
+    if(registry().some(t=>t.id===id))ops.cancelled.add(id);
+    else if(!missing.includes(id))valid=false;
+  }
+  applyRoster();
+  expireTemporary(day).catch(()=>{});
+  return valid;
+}
+function operationsMenu(){
+  pendingImport=null;
+  const rows=registry().sort((a,b)=>a.time.localeCompare(b.time));
+  const hidden=rows.filter(t=>ops.cancelled.has(t.id));
+  modal('列車追加・削除',`<div class="opsPanel">
+    <p class="dialogTrain">${clockTest?'確認用時計　':''}${day}　運行 ${cat.trains.length} 本 ／ 運休 ${hidden.length} 本</p>
+    <p class="note">このタブの当日限りです。運休にすると自動・手動の放送と関連する乗換案内が外れ、列車一覧から非表示になります。元の登録は残ります。</p>
+    <section class="opsFile"><h3>臨時列車を追加</h3>
+      <small>AIRで準備した当日の臨時列車ファイルを選択してください。乗り場や遅れを変更するときは、AIRから再度書き出して読み込みます。</small>
+      <input type="file" accept=".json,application/json" id="extraInput" aria-label="AIRの臨時列車を選択">
+      <div id="extraStatus" role="status"></div>
+    </section>
+    ${cat.trains.length?`<h3>運休列車を削除</h3>
+    <select id="opsTarget" aria-label="運休する列車">${cat.trains.map(t=>opt(t.id,t.label,current)).join('')}</select>
+    <div class="end">${btn('cancelAsk','運休にする','','stop')}</div>`:''}
+    ${hidden.length?`<section><h3>運休中</h3>${hidden.map(t=>`<div class="opsRow"><span>${esc(t.label)}</span>${btn('restoreAsk','戻す','','','data-id="'+t.id+'"')}</div>`).join('')}</section>`:''}
+    </div>`);
+  $('extraInput').onchange=event=>inspectExtra(event.target).catch(showError);
+}
+async function inspectExtra(input){
+  const file=input.files[0],status=$('extraStatus'),owner=ops,when=day;
+  pendingImport=null;
+  if(!file){status.textContent='';return}
+  input.disabled=true;status.textContent='列車の設定・原稿・登録音声を確認しています…';
+  try{
+    const t=await readExtra(file);
+    if(ops.cancelled.has(t.id))throw Error('運休中です。列車を戻してから更新してください。');
+    if(ops.extras.has(t.id)&&ops.extras.get(t.id).label!==t.label)throw Error('更新前と列車が一致しません。AIRの設定を確認してください。');
+    if(registry().some(other=>other.id!==t.id&&(t.num?t.num===other.num:
+      !other.num&&other.time===t.time&&t.dest===other.dest&&t.origin===other.origin&&(t.route_prefix||'')===(other.route_prefix||''))))
+      throw Error('同じ列車が登録済みです。');
+    if(owner!==ops||day!==when||!input.isConnected||!$('dialog').open)return;
+    if(!clockTest)t.extra.ref=await keepTemporary(file,when).catch(()=>null);
+    if(owner!==ops||day!==when||!input.isConnected||!$('dialog').open)return;
+    const c=t.extra.cfg,update=ops.extras.has(t.id);
+    pendingImport={owner,when,t};
+    status.innerHTML=`<p class="dialogTrain">${esc(t.label)} ・ ${t.platform}番</p>
+      <p>${langTag(c.lang)} ・ ${c.delay?esc(c.reason)+' '+c.delay+'分遅れ':'定刻'}</p>
+      <p>${t.terminal?'到着放送のみ':kinds.map(k=>labels[k]+' '+(c.auto[k]?gateTimes(t,c.times)[k]:'オフ')).join(' ／ ')}</p>
+      ${!clockTest&&!t.extra.ref?'<p class="opsDanger">この環境では再読み込み時に再取込が必要です。</p>':''}
+      ${update?'<p class="note">音声と設定をAIRの内容で更新します。</p>':''}
+      <div class="end">${btn('addExtra',update?'この内容で更新':'この列車を追加','','primary')}</div>`;
+  }catch(e){status.textContent=e.message;input.value=''}
+  finally{input.disabled=false}
+}
+function confirmOperation(id,restore){
+  const t=registry().find(t=>t.id===id);
+  if(!t||ops.cancelled.has(id)!==restore)throw Error('列車一覧を開き直してください。');
+  pendingImport=null;
+  modal(restore?'運休を取り消す':'運休にする',`<p class="dialogTrain">${esc(t.label)}</p>
+    <p>${restore?'この列車と関連する乗換案内を戻します。過去の時刻の放送と繰り返しは再開しません。':'この列車の放送と関連する乗換案内を停止し、一覧から非表示にします。'}</p>
+    <div class="end">${btn('operations','戻る')}${btn(restore?'restoreTrain':'cancelTrain',restore?'運行に戻す':'運休を確定','',''+(restore?'primary':'stop'),'data-id="'+id+'"')}</div>`);
+}
+function changeRoster(action,id){
+  if(dayKey(now())!==day||suspended)throw Error('日付を確認してもう一度選択してください。');
+  let msg;
+  if(action==='addExtra'){
+    if(pendingImport?.owner!==ops||pendingImport.when!==day)throw Error('ファイルを選び直してください。');
+    const {t}=pendingImport;
+    id=t.id;
+    ops.extras.set(id,t);config[id]=structuredClone(t.extra.cfg);
+    current=id;view='desk';search='';filter='all';
+    msg=t.label+' を反映しました。';
+  }else if(action==='cancelTrain'&&trains.has(id)){
+    ops.cancelled.add(id);
+    msg='運休にしました。関連する乗換案内も停止しました。';
+  }else if(action==='restoreTrain'&&ops.cancelled.has(id)){
+    ops.cancelled.delete(id);current=id;search='';filter='all';
+    msg='運行に戻しました。';
+  }else throw Error('列車一覧を開き直してください。');
+  pendingImport=null;
+  const previous=events.filter(e=>e.train.id===id);
+  applyRoster();
+  if(action==='cancelTrain'){
+    for(const e of previous){
+      q.wait.delete(e.key);
+      if(q.status(e)==='retry')q.records.delete(e.key);
+    }
+  }else if(!previous.length){
+    for(const e of timetable([trains.get(id)],config,day)){
+      if(e.at<minuteStart(now())&&!q.status(e))q.mark(e,'past');
+    }
+  }
+  close();commit(msg);
+}
+
 // Pair the two same-day records so a missing or older platform/clock snapshot
 // cannot be paired with a newer automatic reservation on reload.
 let savedConfig=true,settingsRevision=0;
@@ -67,7 +199,7 @@ function remember(){
   // Never restore a previous suspension, pass confirmation or ETA on reload.
   try{
     const revision=settingsRevision+1;
-    sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs,revision,freeLanguages},
+    sessionStorage.setItem(sessionKey,JSON.stringify({day,config,current,prefs,revision,freeLanguages,operations:dailyRecord()},
       (key,value)=>key==='platformDelay'||key==='gateWait'?undefined:value));
     settingsRevision=revision;savedConfig=true;saveQueue();
   }catch{
@@ -77,21 +209,30 @@ function remember(){
 }
 // Restore each setting on its own. A partial record must never implicitly
 // disable a slot or discard the operator's explicit OFF on another slot.
-function restore(){
-  day=dayKey(now());config=defaults(cat.trains);freeLanguages={};
+async function restore(){
+  day=dayKey(now());freeLanguages={};
   let old,review=false;
   try{old=JSON.parse(sessionStorage.getItem(sessionKey))}catch{review=true}
   settingsRevision=old?.day===day&&Number.isSafeInteger(old.revision)?old.revision:0;
   if(old && typeof old.day!=='string')review=true;
+  const complete=await restoreRoster(old?.day===day?old.operations:null,old?.config);
+  if(!complete)review=true;
+  config=defaults(registry());
   if(old && old.day===day){
-    for(const t of cat.trains){
+    for(const t of registry()){
       const saved=old.config?.[t.id],c=config[t.id];
       if(!saved){review=true;continue}
-      if([1,2,3,4].includes(saved.platform))c.platform=saved.platform;
+      if(t.temporary){
+        Object.assign(c,structuredClone(t.extra.cfg));
+        if(saved.platform!==c.platform||saved.delay!==c.delay||saved.reason!==c.reason)review=true;
+      }else if([1,2,3,4].includes(saved.platform))c.platform=saved.platform;
       else review=true;
-      if(validLanguage(saved.lang))c.lang=saved.lang;
+      if(validLanguage(saved.lang)&&(!t.temporary||saved.lang.split('-').every(code=>t.extra.language.split('-').includes(code))))c.lang=saved.lang;
       else review=true;
       for(const id of t.connections){
+        const urgency=saved.urgency?.[id];
+        if(urgency==='arrival'||urgency==='departure')(c.urgency??={})[id]=urgency;
+        else if(urgency!==undefined)review=true;
         const on=saved.connections?.[id];
         if(typeof on==='boolean')c.connections[id]=on;
         else if(on!==undefined)review=true;
@@ -102,10 +243,11 @@ function restore(){
         else review=true;
         continue;
       }
-      if(delay!==0){
+      if(!t.temporary&&delay!==0){
         if(availableDelays(cat,reason).includes(delay)){c.delay=delay;c.reason=reason}
         else review=true;
       }
+      c.times={};
       for(const k of kinds){
         const on=saved.auto?.[k],time=saved.times?.[k];
         if(typeof on==='boolean')c.auto[k]=on;
@@ -128,7 +270,8 @@ function restore(){
     if(typeof compress==='boolean')prefs.compress=compress;
   }
   rebuild();
-  if(review)warn('当日設定の一部を復元できません。乗り場・遅れ・時刻・言語・個別の自動設定を確認してから、自動放送を開始してください。');
+  if(!complete)warn('臨時列車を復元できません。AIRのファイルを再度読み込み、自動放送の設定を確認してください。');
+  else if(review)warn('当日設定の一部を復元できません。乗り場・遅れ・時刻・言語・個別の自動設定を確認してから、自動放送を開始してください。');
   return !review;
 }
 function rebuild(){
@@ -233,7 +376,7 @@ function openQueue(){
   }
   return null;
 }
-function eventLabel(e){return e.time+' '+e.train.id+' '+labels[e.kind]}
+function eventLabel(e){return e.time+' '+(e.train.temporary?'臨時 '+service(e.train):e.train.id)+' '+labels[e.kind]}
 const stateText={done:'放送完了',playing:'放送中',cancelled:'停止',missed:'未放送',past:'時刻超過',interrupted:'中断・要確認',retry:'再試行待ち'};
 // Report an enabled slot missed while the console was open and stopped.
 // Do not label the whole earlier timetable as missed on a fresh visit.
@@ -493,7 +636,7 @@ async function tick(){
     q=new SessionQueue();
     q.observed=minuteStart(n);
     if(enabled)q.arm(n);
-    close();day=dayKey(n);config=defaults(cat.trains);freeLanguages={};commit('日付が変わったので、当日の設定を初期化しました。');
+    close();day=dayKey(n);resetRoster();config=defaults(regular);freeLanguages={};commit('日付が変わったので、当日の設定を初期化しました。');
   }
   paintUpcoming();
   repeatUI.paint();
@@ -548,7 +691,7 @@ function goTrain(id){
   else $('roster')?.querySelector('.active')?.scrollIntoView({block:'nearest'});
 }
 function badge(t){
-  return `<span class="type ${t.num?'express':t.terminal?'terminal':'local'}">${t.num?'特急':t.terminal?'終着':'普通'}</span>`;
+  return `<span class="type ${t.num?'express':t.terminal?'terminal':'local'}">${t.temporary?'臨時 ':''}${t.num?'特急':t.terminal?'終着':'普通'}</span>`;
 }
 function roster(){
   const s=search.normalize('NFKC').trim().toLowerCase();
@@ -565,11 +708,15 @@ function roster(){
   }).join('')||'<p class="empty">該当する列車がありません。</p>';
 }
 function platformDelayCard(c){
-  const checked=c.platformDelay||{},disabled=c.delay?'':' disabled';
+  const t=train(),checked=c.platformDelay||{};
+  const issue=temporaryNoticeIssue(cat,t,c)||(t.temporary&&!availableDelays(cat,c.reason).includes(c.delay)
+    ?'AIRで登録済みの遅れ時分を設定し、列車追加・削除で読み込んでください。':'');
+  const disabled=c.delay&&!issue?'':' disabled';
   const attrs='data-kind="platformDelay"'+disabled;
   return `<div class="action platformDelay" data-stage="platformDelay" role="group" aria-label="${labels.platformDelay}">
     <div class="platformHeading"><strong>${icon('clock')}${labels.platformDelay}</strong><small>随時</small>
-      ${btn('times',c.delay?c.delay+'分遅れ':'遅れを設定','','link')}</div>
+      ${t.temporary?c.delay?'<small>'+c.delay+'分遅れ</small>':'':btn('times',c.delay?c.delay+'分遅れ':'遅れを設定','','link')}</div>
+    ${issue?'<small class="platformReason" role="status">'+esc(issue)+'</small>':''}
     <div class="buttonRow">${btn('script','原稿','text','plain',attrs)}${btn('preview','試聴','phones','',attrs)}${btn('play','放送','play','play',attrs)}</div>
     ${c.delay&&c.reason?'<small class="platformReason">'+esc(c.reason)+'</small>':''}
     <div class="platformOptions">
@@ -595,7 +742,8 @@ function updatePlatformOptions(){
 function checkPlatformOptions(){
   if(!$('platformTime'))return;
   const invalid=$('platformEta').checked&&(!$('platformTime').validity.valid||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test($('platformTime').value));
-  document.querySelectorAll('.platformDelay [data-kind]').forEach(b=>b.disabled=!conf().delay||invalid);
+  const blocked=$('platformEta').disabled||!conf().delay||invalid;
+  document.querySelectorAll('.platformDelay [data-kind]').forEach(b=>b.disabled=blocked);
 }
 function languageChecks(lang,item=null,index=null){
   const name=(item?.title||train().label)+'の放送言語';
@@ -603,7 +751,7 @@ function languageChecks(lang,item=null,index=null){
   return `<div class="languages" role="group" aria-label="${esc(name)}"${item?' data-free="'+index+'"':''}>
     ${Object.entries(item&&freeAvailable(item,'id')?freeVoiceLabels:languages).map(([code,label])=>{
       const on=active.includes(code);
-      const available=item?freeAvailable(item,code):['ja','en'].includes(code)||cat.multi?.clips?.[code];
+      const available=item?freeAvailable(item,code):train().temporary?train().extra.language.split('-').includes(code):['ja','en'].includes(code)||cat.multi?.clips?.[code];
       return `<label><input type="checkbox" data-language="${code}" autocomplete="off"${on?' checked':''}${available?'':' data-missing'+(on?'':' disabled')}>${available?label:'<span>'+label+'<small>未登録</small></span>'}</label>`;
     }).join('')}</div>`;
 }
@@ -634,9 +782,42 @@ function chooseLanguage(input){
     const row=$('directionNotice');
     if(row)row.outerHTML=directionCard(train(),conf());
   }
+  const door=$('doorNotice');
+  if(index===undefined&&door)door.outerHTML=doorCard(train(),conf());
   if(input.hasAttribute('data-missing'))input.disabled=true;
   remember();
 }
+let freightLanguage='ja';
+function freightCard(){
+  const langs=freightLanguage.split('-');
+  const choices=Object.entries(languages).map(([code,name])=>
+    `<label><input type="checkbox" data-freight-language="${code}" ${langs.includes(code)?'checked':''}>${name}</label>`).join('');
+  return `<section class="panel deskFreight" aria-label="貨物注意放送">
+    <div class="spread"><h2>${icon('train')}貨物注意放送</h2><small>随時 ・ 列車の選択と独立</small></div>
+    <div class="languages" role="group" aria-label="貨物注意放送の言語">${choices}</div>
+    <div class="freightSlots">${[1,2].map(n=>{
+      const attrs='data-id="'+n+'"';
+      return `<div class="freightSlot" role="group" aria-label="${n}番乗り場の貨物注意">
+        <b>${n}番乗り場</b>
+        ${btn('freightScript','原稿','text','plain',attrs)}
+        ${btn('freightPreview','試聴','phones','',attrs)}
+        ${btn('freightPlay','放送','play','play',attrs)}
+      </div>`;
+    }).join('')}</div></section>`;
+}
+
+function doorCard(t,c) {
+  if(!t.num||t.terminal)return '';
+  let reason='';
+  try{plan(t,'door')}catch(err){reason=err.message}
+  const attrs='data-kind="door"'+(reason?' disabled':'');
+  return `<div id="doorNotice" class="action serviceRow" data-stage="door" role="group" aria-label="${esc(short(t))}の停車時間案内">
+    <strong>${icon('clock')}停車時間はわずかです</strong><div class="when"><small>随時</small></div>
+    <div class="buttonRow">${btn('script','原稿','text','plain',attrs)}${btn('preview','試聴','phones','',attrs)}${btn('play','放送','play','play',attrs)}</div>
+    ${reason?'<small class="amber" role="status">'+esc(reason)+'</small>':''}
+  </div>`;
+}
+
 function directionCard(t,c){
   if(!hasDirection(t))return '';
   let reason='';
@@ -650,6 +831,10 @@ function directionCard(t,c){
   </div>`;
 }
 function desk(){
+  if(!train()){
+    $('root').innerHTML=freightCard()+'<div class="panel empty">本日運行する列車はありません。'+btn('operations','列車追加・削除')+'</div>';
+    return;
+  }
   const t=train(),c=conf(),times=gateTimes(t,c.times),pos=$('roster')?.scrollTop;
   const kindsHere=t.terminal?['arrival']:[...kinds,'approach','arrival'];
   $('root').innerHTML=`<div class="desk">
@@ -673,15 +858,17 @@ function desk(){
       </section>
     </aside>
     <div class="right" id="detail">
+      ${freightCard()}
       <section class="panel info">
         <div class="spread top"><div>
-        <div class="trainMeta">${badge(t)} ${service(t)} ${!t.terminal?'<small>'+t.id+'</small>':''}</div>
+        <div class="trainMeta">${badge(t)} ${service(t)} ${!t.terminal&&!t.temporary?'<small>'+t.id+'</small>':''}</div>
         <h1><span>${t.time}</span><small>${t.terminal?'着':'発'}</small> ${route(t)}</h1>
         ${t.route_prefix?'<p class="via">'+esc(t.route_prefix)+'</p>':''}</div>
         <div class="platforms"><label>乗り場 ${c.platform===t.platform?'':'<em>変更中</em>'}</label>
-        <div class="tabs">${[1,2,3,4].map(n=>btn('platform',n,'',selected(c.platform,n),`data-id="${n}" aria-label="${n}番乗り場" aria-pressed="${c.platform===n}"`)).join('')}</div></div></div>
+        <div class="tabs">${[1,2,3,4].map(n=>btn('platform',n,'',selected(c.platform,n),`data-id="${n}" aria-label="${n}番乗り場" aria-pressed="${c.platform===n}"${t.temporary?' disabled':''}`)).join('')}</div></div></div>
         <div class="spread bottom"><div><strong>放送言語</strong> <small>選んだ言語を表示順に放送</small></div>
-        ${btn('times',t.terminal?(c.delay?c.delay+'分遅れ ／ 変更':'遅れ設定'):(c.delay?c.delay+'分遅れ ／ 時刻設定':'遅れ・時刻設定'),'clock',c.delay?'amber':'')}</div>
+        ${t.temporary?t.terminal?'':btn('times','放送時刻設定','clock'):btn('times',t.terminal?(c.delay?c.delay+'分遅れ ／ 変更':'遅れ設定'):(c.delay?c.delay+'分遅れ ／ 時刻設定':'遅れ・時刻設定'),'clock',c.delay?'amber':'')}</div>
+        ${t.temporary?`<small>臨時列車 ・ ${c.delay?c.delay+'分遅れ':'定刻'}　乗り場・遅れの変更はAIRで再作成し、列車追加・削除から再度読み込んでください。</small>`:''}
         ${languageChecks(c.lang)}
       </section>
       <section class="panel announcements"><div class="spread title">
@@ -696,7 +883,7 @@ function desk(){
           return `<div class="action serviceRow" data-stage="${k}" role="group" aria-label="${esc(short(t))}の${labels[k]}"><strong>${icon(symbol)}${labels[k]}</strong><div class="when">
             ${timed?btn('times',times[k],'','clockBtn '+(c.times[k]?'mint':''),a)+
             `<label class="toggle"><input type="checkbox" data-auto="${k}" aria-label="${labels[k]}を自動放送" ${on?'checked':''}><i></i>自動</label>`:'<small>随時</small>'}
-          </div><div class="buttonRow">${btn('script','原稿','text','plain',a)}${btn('preview','試聴','phones','',a)}${btn('play','放送','play','play',a)}</div></div>${k==='start'&&t.num?platformDelayCard(c):''}${k==='during'?repeatUI.card(t):''}`
+          </div><div class="buttonRow">${btn('script','原稿','text','plain',a)}${btn('preview','試聴','phones','',a)}${btn('play','放送','play','play',a)}</div></div>${k==='start'&&t.num?platformDelayCard(c):''}${k==='during'?repeatUI.card(t):''}${k==='approach'?doorCard(t,c):''}`
         }).join('')}
         ${directionCard(t,c)}
       </section>
@@ -711,9 +898,17 @@ function connections(t){
   return `<section class="panel transfers"><div class="spread title"><h2>${icon('transfer')}乗換案内</h2><small>チェックで到着放送に続けて再生</small></div>
     ${t.connections.map(id=>{
       const x=trains.get(id),n=config[id].platform,check=conf().connections[id]!==false;
-      const way={bridge:'橋を渡り',opposite:'向かい側',direct:''}[connectionDirection(t,x,conf().platform,n)];
+      const urgency=conf().urgency?.[id];
+      const way=urgency?'':{bridge:'橋を渡り',opposite:'向かい側',direct:''}[connectionDirection(t,x,conf().platform,n)];
       return `<div class="transfer"><label><input type="checkbox" data-target="${id}" ${check?'checked':''}><span>${x.time}発 ${x.route_prefix||''}${route(x)} ${service(x)}</span></label>
-      <small>${way}</small><select data-conn="${id}" aria-label="${x.label}の乗り場">${platOpt(n)}</select></div>${repeatUI.card(t,id)}`
+      <small>${way}</small><select data-conn="${id}" aria-label="${x.label}の乗り場">${platOpt(n)}</select></div>
+      <div class="urgent-transfer${urgency?' is-urgent':''}">
+        <label><input type="checkbox" data-urgent-check="${esc(id)}" ${urgency?'checked':''} aria-label="${esc(x.label)}のお急ぎ">お急ぎ</label>
+        <select data-urgent-action="${esc(id)}" aria-label="${esc(x.label)}の到着・発車" ${urgency?'':'disabled'}>
+          ${opt('departure','まもなく発車',urgency||'departure')}${opt('arrival','まもなく到着',urgency)}
+        </select>
+        <small>${urgency?(check?'到着時の乗換案内と下の放送に反映中':'下の放送にのみ反映中'):'当日限り'}</small>
+      </div>${repeatUI.card(t,id)}`
     }).join('')}<p class="note">乗り場の変更は、乗換先の列車の放送にも反映されます。乗換繰り返しは到着放送のチェックに関係なく使用できます。</p></section>`;
 }
 function editTimes(kind){
@@ -731,15 +926,21 @@ function editTimes(kind){
   <p class="note">変更は当日限りです。放送済みでも開始時刻を変更すると、連動する項目を含めて再予約します。現在の分より前の時刻には放送しません。</p>`}
   <p class="error" id="timeError"></p>
   <div class="end">${btn('close','キャンセル')}${btn('apply','反映する','check','primary','id="apply"')}</div>`);
+  if(t.temporary){
+    $('delay').disabled=true;
+    if($('reason'))$('reason').disabled=true;
+    $('dialogBody').querySelector('.quick').remove();
+    $('ranges').textContent='乗り場や遅れの変更はAIRから再度読み込んでください。';
+  }
   updateTimeForm();
   if(kind)$('time-'+kind).focus();
 }
 function updateTimeForm(){
   const t=train(),fields=t.terminal?[]:kinds;
-  const delay=$('delay').valueAsNumber,reason=$('reason')?.value||'';
+  const delay=$('delay').valueAsNumber,reason=t.temporary?conf().reason:$('reason')?.value||'';
   const times=Object.fromEntries(fields.map(k=>[k,$('time-'+k).value]));
   try{
-    if(!t.terminal){
+    if(!t.terminal&&!t.temporary){
       const ds=availableDelays(cat,reason),ranges=[];
       for(const n of ds){
         const prev=ranges.at(-1);
@@ -805,17 +1006,18 @@ function setClock(test){
   // Test edits must be isolated even when sessionStorage is unavailable.
   if(!clockTest){
     for(const c of Object.values(config)){delete c.platformDelay;delete c.gateWait}
-    liveState={day,config,current,prefs,q,repeats,interval,freeLanguages,routeIntervals:repeatUI.intervals()};
-    if(test){config=structuredClone(config);prefs={...prefs};freeLanguages={...freeLanguages}}
+    liveState={day,config,current,prefs,q,repeats,interval,freeLanguages,ops,routeIntervals:repeatUI.intervals()};
+    if(test){ops={cancelled:new Set(ops.cancelled),extras:new Map(ops.extras)};config=structuredClone(config);prefs={...prefs};freeLanguages={...freeLanguages}}
   }
   clockTest=test;offset=test?target-Date.now():0;
   if(!test){
-    ({day,config,current,prefs,q,repeats,interval,freeLanguages}=liveState);
+    ({day,config,current,prefs,q,repeats,interval,freeLanguages,ops}=liveState);
+    applyRoster();
     repeatUI.reset(true,liveState.routeIntervals);
   }
   const changedDay=day!==dayKey(now());
   if(changedDay){
-    config=defaults(cat.trains);freeLanguages={};repeatUI.reset(true);repeats=1;interval=5;
+    resetRoster();config=defaults(regular);freeLanguages={};repeatUI.reset(true);repeats=1;interval=5;
   }
   if(test||changedDay){
     q=new SessionQueue();q.observed=minuteStart(now());
@@ -837,7 +1039,7 @@ function applyPreferences(){
   document.querySelectorAll('[data-rate]').forEach(x=>x.textContent=prefs.rate.toFixed(2)+'倍');
   document.querySelectorAll('[data-pref]').forEach(x=>x.value=prefs[x.dataset.pref]);
 }
-const items=()=>[...cat.free,...cat.manual,...custom];
+const items=()=>[...cat.free,...cat.manual,...custom].filter(item=>!hiddenTransfer(item));
 function freeAvailable(item,code){
   return cat.multi?.free?.[item.id]?.[code]?.length || item.lang===code;
 }
@@ -847,12 +1049,17 @@ function itemLanguage(item){
 // These two recordings explicitly name one platform in all six languages.
 // Bind only the reviewed audio, never a similarly titled upload.
 const recordedTransfers=new Map([
-  ['3f1fd87e59478777',{id:'2943D',time:'14:45',platform:4}],
+  ['3f1fd87e59478777',{id:'2943D',from:'11D',time:'14:45',platform:4}],
   ['6601ddd38f6efb9f',{id:'12D',time:'14:37',platform:1}]
 ]);
+function hiddenTransfer(item){
+  const rec=recordedTransfers.get(item?.id);
+  return rec&&(!trains.has(rec.id)||(rec.from&&!trains.has(rec.from)));
+}
 function transferConflict(item){
   const rec=recordedTransfers.get(item?.id);
   if(!rec)return '';
+  if(hiddenTransfer(item))return '運休中の列車に関連する乗換案内は放送できません。';
   const selected=config[rec.id]?.platform;
   if(selected===rec.platform&&trains.get(rec.id)?.time===rec.time)return '';
   return '録音は'+rec.time+'発・'+rec.platform+'番です。放送卓の設定と異なるため放送できません。';
@@ -901,8 +1108,10 @@ const noticeFolders = new Map(Object.entries(globalThis.SpecialNotices?.titles |
 const noticeUI = globalThis.SpecialNotices?.create({
   async load() {
     const pack = await extension('special-notices','notice-1');
-    const roster = cat.trains.filter(t=>!t.terminal);
-    const arrivals = cat.trains.filter(t=>t.terminal);
+    // This static pack intentionally includes cancelled services, so that
+    // the operator can still announce their cancellation.
+    const roster = regular.filter(t=>!t.terminal);
+    const arrivals = regular.filter(t=>t.terminal);
     if (!pack || JSON.stringify(pack.reasons)!==JSON.stringify(cat.reasons)
         || pack.arrivals?.length!==arrivals.length || arrivals.some((t,i)=>
           t.id!==pack.arrivals[i]?.id || pack.arrivals[i].label!==t.time+'着　'+t.origin+'発 '+t.dest+'行き普通列車')
@@ -1163,6 +1372,10 @@ async function act(b){
   const {id,kind,do:a}=b.dataset;
   const item=items()[+id];
   switch(a){
+    case 'operations':operationsMenu();break;
+    case 'cancelAsk':confirmOperation($('opsTarget').value,false);break;
+    case 'restoreAsk':confirmOperation(id,true);break;
+    case 'addExtra':case 'cancelTrain':case 'restoreTrain':changeRoster(a,id);break;
     case 'view':
       view=id;render();
       if(b.classList.contains('summaryNext')&&$('root').getBoundingClientRect().top<0)$('root').scrollIntoView({block:'start'});
@@ -1196,10 +1409,10 @@ async function act(b){
     case 'close':close();break;
     case 'realClock':setClock(false);break;
     case 'testClock':setClock(true);break;
-    case 'resetAsk':modal('当日設定を初期化',`<p>全列車の乗り場、遅れ、時刻、言語、乗換、自動放送の選択と自由放送の言語を初期状態に戻します。再生と自動放送は停止します。</p><div class="end">${btn('close','キャンセル')}${btn('reset','初期化','','stop')}</div>`);break;
+    case 'resetAsk':modal('当日設定を初期化',`<p>全列車の乗り場、遅れ、時刻、言語、乗換、自動放送の選択と自由放送の言語を初期状態に戻します。運休を取り消し、臨時列車を外します。再生と自動放送は停止します。</p><div class="end">${btn('close','キャンセル')}${btn('reset','初期化','','stop')}</div>`);break;
     case 'repeat':return repeatUI.action(b);
-    case 'reset':stop();repeatUI.reset(true);config=defaults(cat.trains);freeLanguages={};close();commit('当日設定を初期化しました。');break;
-    case 'platform':conf().platform=Number(id);commit(train().time+' '+service(train())+'　'+id+'番乗り場');break;
+    case 'reset':stop();repeatUI.reset(true);resetRoster();config=defaults(regular);freeLanguages={};close();commit('当日設定を初期化しました。');break;
+    case 'platform':if(train().temporary)break;conf().platform=Number(id);commit(train().time+' '+service(train())+'　'+id+'番乗り場');break;
     case 'script':{
       const p=plan(train(),kind);
       modal(stageLabel(kind)+' ／ '+langTag(conf().lang),`<p class="dialogTrain">${esc(train().label)} ・ ${conf().platform}番</p><p class="transcript">${esc(p.text)}</p>
@@ -1224,6 +1437,18 @@ async function act(b){
         if(manualSlot&&owner===q&&!suspended){saveQueue();paintUpcoming()}
       }
       break;
+    }
+    case 'freightScript':case 'freightPreview':case 'freightPlay':{
+      const number=Number(id), title=number+'番乗り場 貨物注意放送';
+      const p=freightPlan(cat,number,freightLanguage);
+      if(p.tracks.some(track=>!Object.hasOwn(assets,track.id)))throw Error('貨物注意放送の音声が見つかりません。');
+      if(a==='freightScript'){
+        modal(title+' ／ '+langTag(freightLanguage),`<p class="transcript">${esc(p.text)}</p>
+          <div class="end">${btn('freightPreview','試聴','phones','','data-id="'+number+'"')}${btn('close','閉じる','','primary')}</div>`);
+        break;
+      }
+      close();
+      return sound(p,(a==='freightPreview'?'試聴 ｜ ':'手動 ｜ ')+title,false,{notice:true,freight:true,preview:a==='freightPreview'});
     }
     case 'import':$('audioFile').click();break;
     case 'removeTemp':
@@ -1275,6 +1500,16 @@ function listen(){
   });
   document.addEventListener('change',e=>{
     const x=e.target,d=x.dataset;
+    if(d.freightLanguage){
+      const next=[...x.closest('.languages').querySelectorAll('input:checked')].map(y=>y.dataset.freightLanguage).join('-');
+      if(!validLanguage(next)||activeRequest?.freight){
+        x.checked=!x.checked;
+        toast(activeRequest?.freight?'貨物注意放送の終了後に変更してください。':'放送言語を1つ以上選んでください。',true);
+        return;
+      }
+      freightLanguage=next;
+      return;
+    }
     if(d.language){chooseLanguage(x);return}
     if(x.closest('.repeatCard')){repeatUI.change(x);return}
     if(['platformPassed','platformEta','platformTime'].includes(x.id))updatePlatformOptions();
@@ -1284,6 +1519,23 @@ function listen(){
       commit(labels[d.auto]+'の自動放送を'+(x.checked?'有効':'無効')+'にしました。');
     }
     if(d.conn){config[d.conn].platform=+x.value;commit(trains.get(d.conn).label+' ／ '+x.value+'番に変更しました。')}
+    if(d.urgentCheck||d.urgentAction){
+      const id=d.urgentCheck||d.urgentAction;
+      if(!train().connections.includes(id)||!trains.has(id))return;
+      const settings=conf().urgency??={};
+      if(d.urgentCheck&&!x.checked)delete settings[id];
+      else {
+        const prior=settings[id];
+        settings[id]=d.urgentAction?x.value:'departure';
+        try{repeatUI.plan({from:train(),to:trains.get(id),target:id})}
+        catch(err){
+          if(prior)settings[id]=prior;else delete settings[id];
+          render();showError(err);return;
+        }
+      }
+      commit(settings[id]?'お急ぎ案内に変更しました。':'通常の乗換案内に戻しました。');
+      return;
+    }
     if(d.target){conf().connections[d.target]=x.checked;commit()}
     if(x.id==='reason'||x.id.startsWith('time-'))updateTimeForm();
     if(x.id==='repeat')repeats=+x.value;
@@ -1326,19 +1578,20 @@ function listen(){
     saveQueue();suspended=true;epoch++;cancelFree();repeatUI.reset();
     q.disarm();releaseIdle();player.stop();
   });
-  addEventListener('pageshow',event=>{
+  addEventListener('pageshow',async event=>{
     if(!event.persisted||!suspended)return;
-    suspended=false;needsTap=false;
+    needsTap=false;
     // A later history entry may have changed the platform or disabled a slot.
     // Restore its same-tab settings, but never restart broadcasts on "Back".
     close();
     let valid=true;
     if(!clockTest){
-      valid=restore();applyPreferences();
+      $('trainOpsOpen').disabled=true;
+      valid=await restore();$('trainOpsOpen').disabled=false;applyPreferences();
       q=new SessionQueue();q.observed=minuteStart(now());openQueue();saveQueue();
     }
     for(const c of Object.values(config)){delete c.platformDelay;delete c.gateWait}
-    render();armUI();
+    suspended=false;render();armUI();saveQueue();
     if(valid)warn('画面に戻りました。放送予定を確認して自動放送を開始してください。');
   });
   addEventListener('offline',()=>warn('ネットワークに接続できません。未読込の音声は再生できません。'));
@@ -1348,10 +1601,10 @@ async function extension(name,expectedVersion=version){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r22',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r32',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
-    return data.version===expectedVersion?data:null;
+    return expectedVersion===null||data.version===expectedVersion?data:null;
   }catch{return null}
   finally{clearTimeout(timeout)}
 }
@@ -1360,16 +1613,19 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r22',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r32',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
   if([...cat.free,...cat.manual,...cat.materials].some(x=>!assets[x.id]))throw Error('音声目録の更新中です。時間をおいて再読み込みしてください。');
   // This optional label must never block timetable playback.
   await checkFreeMatches().catch(()=>{});
+  regular=cat.trains;
   trains=new Map(cat.trains.map(t=>[t.id,t]));
   player=new Player(assets,output);
-  const [repeat,multi]=await Promise.all([extension('repeat'),extension('multi')]);
+  const [repeat,multi,deskClips]=await Promise.all([extension('repeat'),extension('multi'),extension('desk-clips',null)]);
+  if(deskClips?.ja)cat.deskClips=deskClips;
+  else warn('停車時間・変更先の行き先・お急ぎの音声目録を確認できません。画面を再読み込みしてください。');
   const table=repeat?.gate_lead&&repeat.gate_end&&repeat.notices?repeat:null;
   if(!table)warn('繰り返し音声の目録を取得できません。再読み込みしてください。');
   // Delay reasons are keyed by their position in the source list. Never
@@ -1385,10 +1641,10 @@ async function boot(){
     available:()=>!player.busy&&!triggering,lock:acquireLock,releaseIdle,keepAwake,deadline:nextDeadline,
     abortPending:job=>{if(activeRequest?.repeatJob===job&&outputState==='loading')player.stop()},
     modal,close,esc,btn,langTag,showError,warn});
-  const settingsValid=restore();applyPreferences();
-  current??=events.find(e=>e.at>=now()&&e.enabled)?.train.id||cat.trains.find(t=>!t.terminal).id;
+  const settingsValid=await restore();applyPreferences();
+  current??=events.find(e=>e.at>=now()&&e.enabled)?.train.id||cat.trains.find(t=>!t.terminal)?.id||cat.trains[0]?.id;
   const resumeAfter=openQueue();
-  listen();render();armUI();
+  listen();render();armUI();$('trainOpsOpen').disabled=false;
   if(!settingsValid)saveQueue();
   if(settingsValid&&resumeAfter!==null)activate(resumeAfter).catch(showError);
   setInterval(pulse,500);
