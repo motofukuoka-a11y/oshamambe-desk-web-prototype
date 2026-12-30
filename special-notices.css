@@ -47,7 +47,7 @@
   color:var(--sn-muted); font-size:13px; font-weight:650; padding:0
 }
 .special-notices .sn-field select {
-  width:100%; min-width:0; height:46px; padding:8px; font-size:15px; text-overflow:ellipsis;
+  width:100%; min-width:0; height:46px; padding:8px; font-size:16px; text-overflow:ellipsis;
   border:1px solid var(--sn-line); border-radius:8px; background:var(--sn-field); color:#f4f8ff
 }
 .special-notices .sn-field select:has(option[value=""]:checked) {color:var(--sn-muted)}
@@ -82,7 +82,6 @@
   .special-notices .sn-header {gap:7px}
   .special-notices .sn-header h3 {font-size:16px}
   .special-notices .sn-header button {padding-inline:9px}
-  .special-notices .sn-field select {font-size:16px}
   .special-notices .sn-actions button {flex:1; min-width:0}
   .special-notices .sn-tick {padding:9px 10px}
   .special-notices .sn-row {display:grid; gap:5px; grid-template-columns:minmax(0,1fr)}

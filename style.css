@@ -541,3 +541,15 @@ html:has(#repeatRunning:not([hidden])) {scroll-padding-bottom:calc(26vh + 10px)}
   .station>#notice{width:100%;max-width:none;text-align:left}
   .opsPanel{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Keep native mobile pickers at reading size, including landscape tablets. */
+select {font-size:16px}
+.transfer select {padding-inline:6px;width:100%}
+.transfer small {min-height:1.65em}
+@media (any-pointer:coarse),(max-width:1024px){
+  input:is([type=number],[type=search],[type=time],[type=date],[type=text],:not([type])){font-size:16px}
+}
+/* Keep the mode selector steady as the help text below it changes height. */
+#dialog:has(#gwForm) {margin-block-start:max(3dvh, 50dvh - 26rem)}
+#gwForm .gwOptions {align-items:start}
+#gwForm select {height:max(45px, 2.8em)}

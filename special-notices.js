@@ -1,4 +1,4 @@
-// AIR and WEB share this file. The forms never mutate the train timetable.
+// WEB notice forms never mutate the train timetable.
 (() => {
   'use strict';
   // Pauses before the location, the item and the collection instructions, in ms.
@@ -151,6 +151,13 @@
     }
     return arrivals + select('aboard','列車一覧（長万部着・長万部発）',groups,current,'時刻・列車を選択',true);
   }
+  function dependentField(c, f) {
+    if (f.status === 'hold')
+      return select('near','運転見合わせの場所（任意）',c.stations.map(s => [s,s+'駅付近']),f.near,'駅名の案内なし');
+    if (f.status === 'delay')
+      return select('minutes','遅れ時分',c.minutes.map(n => [String(n),Number(n) ? n+'分' : '遅れ時分の案内なし']),f.minutes);
+    return '';
+  }
   function fields(c, f) {
     const trainSelect = (name, title, value, used=[]) => select(name, title,
       c.trains.map(t => [t.id, t.label, used.includes(t.id)]), value, '発時刻・行き先・列車を選択');
@@ -181,8 +188,7 @@
       html += trainSelect('other','追加で案内する列車',f.other,f.trains)
         + '<div class="sn-pair">'
         + select('status','追加列車の運行状況',[['delay','運転中・きっぷの変更案内'],['hold','運転見合わせ・再開時の案内']], f.status)
-        + (f.status === 'hold' ? station('near','運転見合わせの場所（任意）','駅名の案内なし')
-          : f.status === 'delay' ? select('minutes','遅れ時分',c.minutes.map(n => [String(n),Number(n) ? n+'分' : '遅れ時分の案内なし']),f.minutes) : '')
+        + dependentField(c, f)
         + '</div>';
     }
     return html + '</div>' + checkBox('website','JR北海道のホームページを案内する',f.website);
@@ -198,6 +204,7 @@
       if (host) {
         if (pending) changed();
         host.onchange = host.onclick = null;
+        host.style.removeProperty('min-height');
         host.hidden = true;
         host.replaceChildren();
       }
@@ -226,22 +233,65 @@
         host.append(' ',retry);
       }
     }
-    function render(focus) {
+    function review() {
       const c = catalog, f = form;
       let plan, issue;
       try {plan = compose(c, f)} catch (err) {issue = err.message}
       const scripts = plan && Object.entries(plan.scripts).map(([lang,text]) =>
         `<div><b>${escape(c.languages[lang])}</b><p lang="${lang}">${escape(text)}</p></div>`).join('');
+      host.querySelector('.sn-review').innerHTML = `${scripts ? '<h4>放送原稿</h4>'+scripts : ''}
+          <p role="status">${escape(issue || '内容を確認し、必要に応じて試聴してください。')}</p>
+          <div class="sn-actions"><button type="button" data-sn-action="preview" ${plan && !pending ? '' : 'disabled'}>試聴</button>
+          <button type="button" data-sn-action="play" ${plan && !pending ? '' : 'disabled'}>放送</button></div>`;
+    }
+    function render() {
+      const c = catalog, f = form;
       const langs = languages.map(lang => checkBox('lang-'+lang,c.languages[lang],f.languages.includes(lang))).join('');
       host.innerHTML = `<div class="sn-header"><h3>${titles[f.kind]}案内</h3><span>手動・1回</span>
         <button type="button" data-sn-action="reset" aria-label="選択をクリア">クリア</button></div>
         <div class="sn-body"><div class="sn-fields">${fields(c,f)}</div>
         <fieldset class="sn-langs"><legend>放送する言語（表示順）</legend>${langs}</fieldset></div>
-        <div class="sn-review">${scripts ? '<h4>放送原稿</h4>'+scripts : ''}
-          <p role="status">${escape(issue || '内容を確認し、必要に応じて試聴してください。')}</p>
-          <div class="sn-actions"><button type="button" data-sn-action="preview" ${plan && !pending ? '' : 'disabled'}>試聴</button>
-          <button type="button" data-sn-action="play" ${plan && !pending ? '' : 'disabled'}>放送</button></div></div>`;
-      if (focus) host.querySelector('[data-sn="'+focus+'"]')?.focus({preventScroll:true});
+        <div class="sn-review"></div>`;
+      review();
+    }
+    // Keep the native picker and its label attached, including while WebKit
+    // dismisses the picker. Only dependent controls and the preview can change.
+    function updateChoice(input, key) {
+      const field = input.closest('.sn-field');
+      field.querySelector('.sn-full')?.remove();
+      const title = input.value && input.selectedOptions[0]?.text;
+      if (title && title.length > 12) {
+        const full = document.createElement('small');
+        full.className = 'sn-full';
+        full.textContent = title;
+        field.append(full);
+      }
+      if (key === 'place') {
+        host.querySelector('.sn-arrivals')?.remove();
+        host.querySelector('[data-sn="aboard"]')?.closest('.sn-field').remove();
+        if (form.place === 'train') field.insertAdjacentHTML('afterend', onboard(catalog, form.aboard));
+      }
+      if (key === 'aboard') {
+        for (const b of host.querySelectorAll('[data-sn-arrival]'))
+          b.setAttribute('aria-pressed', String(b.dataset.snArrival === form.aboard));
+      }
+      if (key.startsWith('train-') || key === 'other') {
+        const used = new Set([...form.trains, form.other].filter(Boolean));
+        for (const list of host.querySelectorAll('select[data-sn^="train-"],select[data-sn="other"]')) {
+          for (const option of list.options)
+            option.disabled = option.value !== list.value && used.has(option.value);
+        }
+      }
+      if (key === 'status' || key === 'other') {
+        const status = host.querySelector('[data-sn="status"]').closest('.sn-field');
+        status.nextElementSibling?.remove();
+        status.insertAdjacentHTML('afterend', dependentField(catalog, form));
+      }
+      review();
+    }
+    function keyboardFocus(target) {
+      if (target && !matchMedia('(any-pointer: coarse)').matches)
+        target.focus({preventScroll:true});
     }
     function stale() {
       if (context() === stamp) return false;
@@ -252,6 +302,12 @@
     function change(event) {
       const input = event.target, key = input.dataset.sn;
       if (!key || stale()) return;
+      // A shorter preview can move the bottom of the document above the
+      // viewport. Reserve only enough space in this form to avoid clamping
+      // the scroll position. Recalculate on each edit, never force a scroll.
+      const bottom = document.body.getBoundingClientRect().bottom;
+      const floor = Math.ceil(host.getBoundingClientRect().height + innerHeight - bottom);
+      host.style.minHeight = floor > 0 ? floor + 'px' : '';
       let focus = key;
       if (key === 'add') {
         focus = 'train-' + form.trains.length;
@@ -271,9 +327,11 @@
       serial++;
       pending = false;
       changed();
-      render(focus);
-      if (key === 'place' && form.place === 'train')
-        host.querySelector('.sn-arrivals')?.scrollIntoView({block:'nearest', behavior:'instant'});
+      if (input.tagName === 'SELECT') updateChoice(input, key);
+      else if (key === 'extra' || key === 'add') {
+        render();
+        keyboardFocus(host.querySelector('[data-sn="'+focus+'"]'));
+      } else review();
     }
     async function click(event) {
       const button = event.target.closest('button');
@@ -286,17 +344,21 @@
         const roster = host.querySelector('[data-sn="aboard"]');
         roster.value = id;
         roster.dispatchEvent(new Event('change', {bubbles:true}));
-        host.querySelector('[data-sn-arrival][aria-pressed="true"]')?.focus({preventScroll:true});
         return;
       }
       const action = button.dataset.snAction;
       if (action === 'reset' || button.hasAttribute('data-sn-remove')) {
-        if (action === 'reset') form = draft(form.kind);
+        if (action === 'reset') {
+          host.style.removeProperty('min-height');
+          form = draft(form.kind);
+        }
         else form.trains.splice(Number(button.dataset.snRemove), 1);
         serial++;
         pending = false;
         changed();
-        render('train-0');
+        const i = Math.min(Number(button.dataset.snRemove || 0), form.trains.length - 1);
+        render();
+        keyboardFocus(host.querySelector('[data-sn="train-'+i+'"]') || host.querySelector('[data-sn="place"]'));
         return;
       }
       if (pending === 'preview' && action === 'preview' && stopPreview) {

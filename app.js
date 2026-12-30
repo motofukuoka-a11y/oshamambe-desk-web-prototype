@@ -277,10 +277,10 @@ async function restore(){
 function rebuild(){
   events=timetable(cat.trains,config,day);warmed=new Map();
 }
-function commit(msg){
+function commit(msg,refresh=render){
   const before=events;rebuild();q.reschedule(before,events,now());
   stopStaleAudio();
-  remember();render();if(msg)toast(msg);
+  remember();refresh();if(msg)toast(msg);
 }
 function stopStaleAudio(){
   const conflict=transferConflict(activeRequest?.free)||transferConflict(freeRun?.item)||transferConflict(nextRepeat?.item);
@@ -893,13 +893,38 @@ function desk(){
   if(pos!==undefined)$('roster').scrollTop=pos;
   else if($('roster').querySelector('.active'))$('roster').scrollTop=Math.max(0,$('roster').querySelector('.active').offsetTop-90);
 }
+function transferDetails(t,id){
+  const x=trains.get(id),n=config[id].platform,check=conf().connections[id]!==false;
+  const urgency=conf().urgency?.[id];
+  const way=urgency?'':{bridge:'橋を渡り',opposite:'向かい側',direct:''}[connectionDirection(t,x,conf().platform,n)];
+  const status=urgency?(check?'到着時の乗換案内と下の放送に反映中':'下の放送にのみ反映中'):'当日限り';
+  return {x,n,check,urgency,way,status};
+}
+// Replacing the desk while a mobile picker closes drops focus and changes
+// the viewport. Refresh the affected transfer without detaching its controls.
+function refreshTransfer(input){
+  const row=input.closest('.transfer')||input.closest('.urgent-transfer').previousElementSibling;
+  const picker=row.querySelector('select'),id=picker.dataset.conn,t=train();
+  const {n,check,urgency,way,status}=transferDetails(t,id);
+  const urgent=row.nextElementSibling,action=urgent.querySelector('select');
+  row.querySelector('input').checked=check;
+  row.querySelector('small').textContent=way;
+  if(+picker.value!==n)picker.value=n;
+  urgent.classList.toggle('is-urgent',!!urgency);
+  urgent.querySelector('input').checked=!!urgency;
+  urgent.querySelector('small').textContent=status;
+  action.disabled=!urgency;
+  if(action.value!==(urgency||'departure'))action.value=urgency||'departure';
+  if(input.dataset.conn)roster();
+  if(input.closest('.urgent-transfer'))urgent.nextElementSibling.outerHTML=repeatUI.card(t,id);
+  repeatUI.paint();
+  paintUpcoming();
+}
 function connections(t){
   if(!t.connections.length)return '';
   return `<section class="panel transfers"><div class="spread title"><h2>${icon('transfer')}乗換案内</h2><small>チェックで到着放送に続けて再生</small></div>
     ${t.connections.map(id=>{
-      const x=trains.get(id),n=config[id].platform,check=conf().connections[id]!==false;
-      const urgency=conf().urgency?.[id];
-      const way=urgency?'':{bridge:'橋を渡り',opposite:'向かい側',direct:''}[connectionDirection(t,x,conf().platform,n)];
+      const {x,n,check,urgency,way,status}=transferDetails(t,id);
       return `<div class="transfer"><label><input type="checkbox" data-target="${id}" ${check?'checked':''}><span>${x.time}発 ${x.route_prefix||''}${route(x)} ${service(x)}</span></label>
       <small>${way}</small><select data-conn="${id}" aria-label="${x.label}の乗り場">${platOpt(n)}</select></div>
       <div class="urgent-transfer${urgency?' is-urgent':''}">
@@ -907,7 +932,7 @@ function connections(t){
         <select data-urgent-action="${esc(id)}" aria-label="${esc(x.label)}の到着・発車" ${urgency?'':'disabled'}>
           ${opt('departure','まもなく発車',urgency||'departure')}${opt('arrival','まもなく到着',urgency)}
         </select>
-        <small>${urgency?(check?'到着時の乗換案内と下の放送に反映中':'下の放送にのみ反映中'):'当日限り'}</small>
+        <small>${status}</small>
       </div>${repeatUI.card(t,id)}`
     }).join('')}<p class="note">乗り場の変更は、乗換先の列車の放送にも反映されます。乗換繰り返しは到着放送のチェックに関係なく使用できます。</p></section>`;
 }
@@ -1518,7 +1543,7 @@ function listen(){
       config[tid].auto[d.auto]=x.checked;
       commit(labels[d.auto]+'の自動放送を'+(x.checked?'有効':'無効')+'にしました。');
     }
-    if(d.conn){config[d.conn].platform=+x.value;commit(trains.get(d.conn).label+' ／ '+x.value+'番に変更しました。')}
+    if(d.conn){config[d.conn].platform=+x.value;commit(trains.get(d.conn).label+' ／ '+x.value+'番に変更しました。',()=>refreshTransfer(x))}
     if(d.urgentCheck||d.urgentAction){
       const id=d.urgentCheck||d.urgentAction;
       if(!train().connections.includes(id)||!trains.has(id))return;
@@ -1530,13 +1555,13 @@ function listen(){
         try{repeatUI.plan({from:train(),to:trains.get(id),target:id})}
         catch(err){
           if(prior)settings[id]=prior;else delete settings[id];
-          render();showError(err);return;
+          refreshTransfer(x);showError(err);return;
         }
       }
-      commit(settings[id]?'お急ぎ案内に変更しました。':'通常の乗換案内に戻しました。');
+      commit(settings[id]?'お急ぎ案内に変更しました。':'通常の乗換案内に戻しました。',()=>refreshTransfer(x));
       return;
     }
-    if(d.target){conf().connections[d.target]=x.checked;commit()}
+    if(d.target){conf().connections[d.target]=x.checked;commit(null,()=>refreshTransfer(x))}
     if(x.id==='reason'||x.id.startsWith('time-'))updateTimeForm();
     if(x.id==='repeat')repeats=+x.value;
     if(x.id==='interval')interval=+x.value;
