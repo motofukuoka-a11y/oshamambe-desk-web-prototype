@@ -8,13 +8,74 @@ const aborted = () => new DOMException('再生を停止しました。', 'AbortE
 const unlockMessage = '端末で音声を開始できません。画面を前面に戻して再開してください。';
 const permissionError = () => Object.assign(Error(unlockMessage),{needsGesture:true});
 
+// Estimate inter-sample peaks before playback. Three fractional phases of a
+// fourfold, windowed-sinc interpolator, plus the original samples. One trim for
+// the whole announcement preserves natural phrasing and the language balance.
+const boost = 10 ** (3 / 20);
+const peakLimit = 10 ** (-2.3 / 20);
+const taps = 24, phase = [1, 2, 3].map(step => {
+  const weights = new Float64Array(taps);
+  let total = 0;
+  for (let i=0; i<taps; ++i) {
+    const x = Math.PI * (i - (taps / 2 - 1) - step / 4);
+    weights[i] = Math.sin(x) / x * (.5 + .5 * Math.cos(x / (taps / 2)));
+    total += weights[i];
+  }
+  return weights.map(x => x / total);
+});
+const bound = Math.max(...phase.map(values => values.reduce((sum, x) => sum + Math.abs(x), 0)));
+function truePeak(samples, peak = 0) {
+  const [u,v,w] = phase;
+  // Skip only when even the sum of absolute FIR contributions cannot
+  // exceed the current peak. Boundaries are surrounded by actual silence.
+  for (let first = -taps + 1; first < samples.length; first += 64) {
+    const last = Math.min(samples.length, first + 64);
+    let max = 0;
+    for (let k=Math.max(0,first), end=Math.min(samples.length,last+taps-1); k<end; ++k)
+      max = Math.max(max, Math.abs(samples[k]));
+    peak = Math.max(peak, max);
+    if (max * bound <= peak) continue;
+    for (let k=first; k<last; ++k) {
+      let p=0, q=0, r=0;
+      const end = Math.min(taps, samples.length-k);
+      for (let j=Math.max(0,-k); j<end; ++j) {
+        const sample = samples[k+j];
+        p += sample * u[j]; q += sample * v[j]; r += sample * w[j];
+      }
+      peak = Math.max(peak, Math.abs(p), Math.abs(q), Math.abs(r));
+    }
+  }
+  if (!Number.isFinite(peak)) throw Error('音声データに異常があるため再生を中止しました。');
+  return peak;
+}
+
+// Reserve room for any peak growth caused by the browser's speed correction
+// and optional compressor. At normal levels the curve is linear. Above the
+// knee it approaches a ceiling smoothly; never clip to a 16-bit rail.
+function protectedOutput(ctx, destination) {
+  const trim = ctx.createGain(), safety = ctx.createWaveShaper();
+  const knee = 10 ** (-2.3/20), headroom = 10 ** (-2.15/20) - knee;
+  const curve = new Float32Array(65537);
+  for (let i=0; i<curve.length; ++i) {
+    const x = (i / 32768 - 1) * 8;
+    curve[i] = Math.abs(x) <= knee ? x :
+      Math.sign(x) * (knee + headroom * Math.tanh((Math.abs(x) - knee) / headroom));
+  }
+  safety.curve = curve;
+  safety.oversample = '4x';
+  trim.gain.value = 1/8;
+  trim.connect(safety);
+  safety.connect(destination);
+  return trim;
+}
+
 function zerosAfter(a) {
   let i = a.length;
   while (i && a[i - 1] === 0) --i;
   return a.length - i;
 }
 
-function digital(a, head, tail, guardMs) {
+function digital(a, head, tail, guardMs = 70, pad = true) {
   const guard = frames(guardMs);
   let start = 0;
   if (head) {
@@ -24,56 +85,54 @@ function digital(a, head, tail, guardMs) {
   a = a.subarray(start);
   if (!tail) return a;
   const length = a.length - zerosAfter(a) + guard;
-  if (length <= a.length) return a.subarray(0, length);
+  if (length <= a.length || !pad) return a.subarray(0, length);
   const padded = new Float32Array(length);
   padded.set(a);
   return padded;
 }
 
-// Only use the room-tone scan on the context recordings approved for this
-// treatment. Both low peak and low energy are required for every removed block.
-function roomTone(a, head, tail) {
+// Context recordings use their approved thresholds. Legacy takes require
+// quieter, smoother edges, with a near-zero cut and explicit speech guards.
+function roomTone(a, head, tail, legacy = false) {
   function scan(reverse, guard) {
     const noticeLead = head && tail && !reverse;
-    const peak = (noticeLead ? 1850 : 710) / SCALE;
-    const maxEnergy = BLOCK * ((noticeLead ? 490 : 153) / SCALE) ** 2;
+    const peak = (legacy ? 350 : noticeLead ? 1850 : 710) / SCALE;
+    const maxEnergy = BLOCK * ((legacy ? 110 : noticeLead ? 490 : 153) / SCALE) ** 2;
     let pos = 0;
     while (pos + BLOCK <= a.length) {
       const first = reverse ? a.length - pos - BLOCK : pos;
-      let energy = 0;
+      let energy = 0, variation = 0;
       for (let i = first; i < first + BLOCK; i++) {
         if (Math.abs(a[i]) >= peak) { energy = Infinity; break; }
         energy += a[i] * a[i];
+        // Preserve even very quiet unvoiced consonants on older recordings.
+        if (legacy && i>first) variation += (a[i]-a[i-1]) ** 2;
       }
-      if (energy >= maxEnergy) break;
+      if (energy >= maxEnergy || variation >= (BLOCK-1) * (20/SCALE) ** 2) break;
       pos += BLOCK;
     }
-    if (pos < guard + Math.floor(HZ / 20) || pos + BLOCK > a.length) return 0;
+    if (pos < guard + Math.floor(HZ * (legacy ? .08 : .05)) || pos + BLOCK > a.length) return 0;
     let nearest = 0, min = Infinity;
     for (let i = pos - guard - Math.floor(HZ / 120); i <= pos - guard; i++) {
       const v = Math.abs(a[reverse ? a.length - 1 - i : i]);
       if (v < min) { min = v; nearest = i; }
     }
-    return nearest;
+    return legacy && min > 64/SCALE ? 0 : nearest;
   }
-  const left = head ? scan(false, Math.round(HZ * (tail ? .21 : .14))) : 0;
-  const right = tail ? scan(true, Math.round(HZ * .19)) : 0;
+  const left = head ? scan(false, Math.round(HZ * (!legacy && tail ? .21 : .14))) : 0;
+  const right = tail ? scan(true, Math.round(HZ * (legacy ? .21 : .19))) : 0;
   return left + right + HZ / 2 >= a.length ? a : a.subarray(left, a.length - right);
 }
 
 function speech(a) {
-  let start = -1, end = 0, voiced = 0, power = 0;
+  let voiced = 0, power = 0;
   for (let i = 0; i + BLOCK <= a.length; i += BLOCK) {
     let total = 0;
     for (let j = i; j < i + BLOCK; j++) total += a[j] ** 2;
     const level = total / BLOCK;
-    if (level >= (110 / SCALE) ** 2) {
-      if (start < 0) start = i;
-      end = i + BLOCK;
-    }
     if (level >= (850 / SCALE) ** 2) { power += level; ++voiced; }
   }
-  return {start, end, level: voiced ? Math.sqrt(power / voiced) : 0};
+  return {level: voiced ? Math.sqrt(power / voiced) : 0};
 }
 
 function fade(a, left, right, ms) {
@@ -89,18 +148,19 @@ function delayClips(pcm, plan) {
   if (metrics.length !== 3 || !metrics.every(m => m.level > 0)) return;
   const target = Math.sqrt(metrics[0].level * metrics[2].level);
   for (let i = 0; i < 3; i++) {
-    const {start, end, level} = metrics[i];
+    const {level} = metrics[i];
     const head = i > 0, tail = i < 2;
     let clip = pcm[i];
-    if (plan.contextEdges) {
+    // The approved middle sentence keeps its own boundary treatment
+    // even when the surrounding opening and closing takes are older.
+    const approved = plan.tracks[i].roomEdges;
+    if (plan.contextEdges || (i === 1 && approved)) {
       clip = digital(clip, head, tail, 70);
-      if (plan.tracks[i].roomEdges) clip = roomTone(clip, head, tail);
+      if (approved) clip = roomTone(clip, head, tail);
     } else {
-      const left = head ? Math.max(0, start - frames(100)) : 0;
-      const right = tail ? Math.min(clip.length, end + frames(100)) : clip.length;
-      const cutRight = right < clip.length;
-      clip = clip.slice(left, right);
-      fade(clip, left > 0, cutRight, 8);
+      // Quiet consonants and nasal releases may be below the speech meter.
+      // Trim zero padding first, then only verified stationary room tone.
+      clip = roomTone(digital(clip, head, tail, 100, false), head, tail, true);
     }
     if (i === 1) {
       let peak = 0;
@@ -138,6 +198,15 @@ function crop(a, track) {
   return part;
 }
 
+function leadGuard(pcm) {
+  // Give the output device time to open even on legacy recordings that
+  // start on the first sample. Preserve all existing leading room tone.
+  const n = frames(100);
+  for (let i=0; i<Math.min(n, pcm.length); ++i)
+    if (Math.abs(pcm[i]) > 100 / SCALE) return n - i;
+  return 0;
+}
+
 function assemble(plan, decoded) {
   const pcm = decoded.map((a, i) => crop(a, plan.tracks[i]));
   // The cause and duration share a single middle slot in the existing
@@ -167,7 +236,7 @@ function assemble(plan, decoded) {
       const head = i > 0 && (plan.smooth || !t.en) && !(plan.join === 'delay' && i === 2);
       pcm[i] = digital(pcm[i], head, i < pcm.length - 1, plan.smooth ? 85 : t.en ? 200 : 140);
     }
-    return i ? Math.floor(gap * HZ / 1000) : 0;
+    return i ? Math.floor(gap * HZ / 1000) : leadGuard(pcm[i]);
   });
   const padding = Math.max(0, frames(650) - zerosAfter(pcm[pcm.length - 1]));
   const length = pcm.reduce((n, a, i) => n + a.length + gaps[i], padding);
@@ -216,6 +285,7 @@ async function deadline(promise, ms, message) {
 
 async function download(asset) {
   const url = new URL(asset.file, import.meta.url);
+  if(asset.sha256) url.searchParams.set('audio',asset.sha256.slice(0,16));
   if (url.origin !== location.origin) throw Error('音声の保存先が正しくありません。');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
@@ -235,6 +305,88 @@ async function download(asset) {
     if (hex !== asset.sha256) throw Error('登録音声と受信した音声が一致しません。再生を中止しました。');
   }
   return bytes;
+}
+
+// ODR37 is a binary storage record, never an audio file. An old Player sees only
+// about:blank, which fails its same-origin test. Only verified PCM may enter the cache.
+const storedError=()=>Error('登録音声を正しく復元できないため、再生を中止しました。画面を再読み込みしてください。');
+function validStoredDescriptor(id,entry) {
+  return /^[0-9a-f]{16}$/.test(id) && entry.file==='about:blank' && entry.codec==='odr37' &&
+    entry.store==='audio/'+id.slice(0,2)+'/'+id+'.odr' && !Object.hasOwn(entry,'prefix') &&
+    Number.isSafeInteger(entry.bytes) && entry.bytes>56 && entry.bytes<14000000 &&
+    Number.isFinite(entry.duration) && entry.duration>0 && entry.duration<=200 &&
+    /^[0-9a-f]{64}$/.test(entry.sha256) && /^[0-9a-f]{64}$/.test(entry.pcm) && entry.pcm.startsWith(id);
+}
+function storedMagic(bytes) {
+  if (bytes.byteLength<8) return false;
+  const h=new DataView(bytes);
+  return h.getUint32(0)===0x4f445233 && h.getUint32(4)===0x3700c0de;
+}
+function storedHex(buf) {
+  return Array.from(buf,n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function restoreStored(id,entry,bytes,cooperate=true) {
+  if(!validStoredDescriptor(id,entry)||!storedMagic(bytes)||bytes.byteLength!==entry.bytes||
+     !globalThis.crypto?.subtle)throw storedError();
+  const view=new DataView(bytes), n=view.getUint32(16,true);
+  if(view.getUint32(8,true)!==0x01011807 || view.getUint32(12,true)!==HZ ||
+     !n || n>4410000 || n!==Math.round(entry.duration*HZ) ||
+     view.getUint32(20,true)!==bytes.byteLength-56 || storedHex(new Uint8Array(bytes,24,32))!==entry.pcm)
+    throw storedError();
+  const src=new Uint8Array(bytes);
+  let index=56, bits=0, count=0;
+  function readBits(length) {
+    while(count<length) {
+      if(index>=src.length)throw storedError();
+      bits|=src[index++]<<count;count+=8;
+    }
+    const word=bits&((1<<length)-1);
+    bits>>>=length;count-=length;
+    return word;
+  }
+  const lengths=[16,32,48,80,112,160,288,640];
+  const pcm=new DataView(new ArrayBuffer(n*2));
+  const prev=new Float64Array(24),num=new Float64Array(24),den=new Float64Array(24),coef=new Float64Array(24);
+  let nextYield=32768;
+  for(let i=0;i<n;){
+    if(cooperate&&i>=nextYield) {
+      nextYield=i+32768;
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    const code=readBits(7), k=code&15, end=Math.min(n,i+lengths[code>>4]);
+    while(i<end){
+      let word=0;
+      if(k===14)word=readBits(16);
+      else if(k<14){
+        let q=0;
+        while(readBits(1)===0)if(++q>(65535>>k))throw storedError();
+        word=(q<<k)|readBits(k);
+      }
+      const residual=(word>>1)^-(word&1);
+      let prediction=0;
+      for(let j=0;j<24;j++){
+        const c=num[j]/(den[j]+50);
+        coef[j]=c;prediction+=c*prev[j];
+      }
+      if(!Number.isFinite(prediction)||Math.abs(prediction)>2147480000)throw storedError();
+      const y=(residual+Math.floor(prediction+0.5))<<16>>16;
+      pcm.setInt16(2*i++,y,true);
+      let f=y,g=y;
+      for(let j=0;j<24;j++){
+        const q=prev[j],c=coef[j],t=q-c*f,decay=j<10 ? .990 : .995;
+        prev[j]=g;
+        den[j]=den[j]*decay+(f*f+q*q);
+        num[j]=num[j]*decay+(2*f*q);
+        f-=c*q;g=t;
+      }
+    }
+  }
+  if(index!==src.length||bits!==0)throw storedError();
+  const hash=await crypto.subtle.digest('SHA-256',pcm.buffer);
+  if(storedHex(new Uint8Array(hash))!==entry.pcm)throw storedError();
+  const samples=new Float32Array(n);
+  for(let i=0;i<n;i++)samples[i]=pcm.getInt16(2*i,true)/SCALE;
+  return samples;
 }
 
 export class Player {
@@ -279,7 +431,17 @@ export class Player {
 
   async _decode(id, entry) {
     const local = this.files.has(id);
+    if (!local && (Object.hasOwn(entry,'store') || entry.codec==='odr37' || entry.file==='about:blank')) {
+      if (!validStoredDescriptor(id,entry)) throw storedError();
+      // download authenticates storage length and SHA-256 before any decoding.
+      const packed = await download({file:entry.store,bytes:entry.bytes,sha256:entry.sha256});
+      const restored = await restoreStored(id,entry,packed);
+      return this._rememberSamples(id,restored);
+    }
+    if (!local && (typeof entry.file!=='string' || !/^audio\/[0-9a-f]{2}\/[0-9a-f]{16}\.(flac|mp3)$/.test(entry.file)))
+      throw storedError();
     const bytes = local ? await entry.file.arrayBuffer() : await download(entry);
+    if (storedMagic(bytes)) throw storedError();
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!Offline) throw Error('このブラウザでは音声を処理できません。');
     this.decoder ??= new Offline(1, 1, HZ);
@@ -326,9 +488,15 @@ export class Player {
           !Number.isSafeInteger(count) || count < 1 || count + samples.length !== Math.round(entry.duration * HZ))
         throw Error('音声素材の共通部分を確認してください。');
       const head = await this._clip(base);
-      if (head.length < count) throw Error('音声素材の冒頭が不足しています。');
+      // A bilingual parent contains the same complete voiced samples.
+      // Restore leading zeroes separately, preserving the original duration.
+      const {offset = 0, lead = 0} = entry.prefix;
+      const end = offset + count - lead;
+      if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(lead) ||
+          lead < 0 || lead >= count || end > head.length)
+        throw Error('音声素材の冒頭が不足しています。');
       const restored = new Float32Array(count + samples.length);
-      restored.set(head.subarray(0,count));
+      restored.set(head.subarray(offset,end),lead);
       restored.set(samples,count);
       const pcm = new DataView(new ArrayBuffer(restored.length*2));
       for (let i=0; i<restored.length; i++) pcm.setInt16(i*2,Math.round(restored[i]*SCALE),true);
@@ -339,8 +507,21 @@ export class Player {
     }
     if (local) {
       if (this.files.get(id) !== entry) throw Error('素材が変更されました。選び直してください。');
+      // Imported high-depth or resampled recordings can extend outside
+      // 16-bit full scale. Protect the WAV encoder without clipping a crest.
+      let crest = 0;
+      for (let i=0; i<samples.length; ++i) crest = Math.max(crest, Math.abs(samples[i]));
+      if (!Number.isFinite(crest)) throw Error('音声データに異常があります。');
+      if (crest > 32767 / SCALE && samples.some(x => x > 32767 / SCALE || x < -1)) {
+        const safe = (32767 / SCALE) / crest;
+        for (let i=0; i<samples.length; ++i) samples[i] *= safe;
+      }
       entry.duration = samples.length / HZ;
     }
+    return this._rememberSamples(id,samples);
+  }
+
+  _rememberSamples(id,samples) {
     if (samples.byteLength <= maxCache) {
       while (this.cacheBytes + samples.byteLength > maxCache) this._forget(this.cache.keys().next().value);
       this.cache.set(id, samples);
@@ -394,9 +575,15 @@ export class Player {
 
   setCompression(value) {
     this.compress = !!value;
-    if (!this.input) return;
+    // Changing paths while the media is audible skips or replays samples
+    // because the compressor has lookahead. Switch only between playbacks.
+    if (!this.input || this.job?.url) return;
     // Only one path is connected at a time. The limiter's lookahead introduces
     // a small delay, so mixing dry and compressed speech would create an echo.
+    this.activeCompression = this.compress;
+    // Automatic make-up in the optional browser compressor can produce
+    // additional reconstructed peaks. Keep 1 dB more room in this mode.
+    this.outputReserve.gain.value = this.compress ? 10 ** (-1/20) : 1;
     this.input.disconnect();
     this.input.connect(this.compress ? this.compressor : this.master);
   }
@@ -411,7 +598,10 @@ export class Player {
     media.preservesPitch = media.webkitPreservesPitch = true;
     this.master = ctx.createGain();
     this.master.gain.value = this.volume;
-    this.master.connect(ctx.destination);
+    this.outputReserve = ctx.createGain();
+    this.outputReserve.connect(ctx.destination);
+    this.outputTrim = protectedOutput(ctx, this.outputReserve);
+    this.master.connect(this.outputTrim);
     const comp = this.compressor = ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
     comp.knee.value = 6;
@@ -480,7 +670,7 @@ export class Player {
   async _noticeWav(job, tracks) {
     if (!tracks?.length) throw Error('再生する音声を選択してください。');
     const chunks = [];
-    let sampleCount = 0;
+    let sampleCount = 0, peak = peakLimit / boost;
     for (let base = 0; base < tracks.length; base += 4) {
       if (this.job !== job || (job.guard && !job.guard())) throw aborted();
       const group = tracks.slice(base, base + 4);
@@ -492,7 +682,8 @@ export class Player {
             || !Number.isFinite(track.guardMs) || track.guardMs < 0)
           throw Error('案内の素材間の時間を確認してください。');
         const pcm = digital(decoded[i], !first, !last, track.guardMs);
-        const leading = first ? 0 : Math.floor(track.gapMs * HZ / 1000);
+        peak = truePeak(pcm, peak);
+        const leading = first ? leadGuard(pcm) : Math.floor(track.gapMs * HZ / 1000);
         const trailing = last ? Math.max(0, frames(650) - zerosAfter(pcm)) : 0;
         const count = leading + pcm.length + trailing;
         const chunk = new DataView(new ArrayBuffer(count * 2));
@@ -503,6 +694,7 @@ export class Player {
     }
     const header = new DataView(new ArrayBuffer(44));
     writeWavHeader(header, sampleCount);
+    job.peak = peak;
     return new Blob([header.buffer, ...chunks], {type:'audio/wav'});
   }
 
@@ -511,8 +703,17 @@ export class Player {
       plan?.notice ? this._noticeWav(job, plan.tracks) : this._parts(plan)]);
     if (this.job !== job) return;
     if (job.guard && !job.guard()) throw aborted();
-    const file = plan.notice ? parts : wav(assemble(plan, parts));
+    let file = parts;
+    if (!plan.notice) {
+      const rendered = assemble(plan, parts);
+      job.peak = truePeak(rendered, peakLimit / boost);
+      file = wav(rendered);
+    }
+    // Do not modify the recordings, cached clips or user volume setting.
+    // All parts share one gain. The /8 is compensated in the safety curve.
+    this.outputTrim.gain.value = Math.min(boost, peakLimit / job.peak) / 8;
     job.duration = (file.size - 44) / (HZ * 2);
+    if (this.activeCompression !== this.compress) this.setCompression(this.compress);
     job.url = URL.createObjectURL(file);
     const media = this.media;
     media.src = job.url;

@@ -1,11 +1,11 @@
-import {activeRoster,readTemporary,expireTemporary,keepTemporary,loadTemporary} from './train-ops.js?v=20261216-six-1-r32';
-import {Player} from './player.js?v=20261216-six-1-r32';
-import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r32';
-import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r32';
-import {buildPlan,temporaryNoticeIssue,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,freightPlan,hasDirection} from './planner.js?v=20261216-six-1-r32';
-import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r32';
-import {icon} from './icons.js?v=20261216-six-1-r32';
-const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022"};
+import {activeRoster,readTemporary,expireTemporary,keepTemporary,loadTemporary} from './train-ops.js?v=20261216-six-1-r37-11baef0892-c7759662-p5df1f7f';
+import {Player} from './player.js?v=20261216-six-1-r37-11baef0892-c7759662-p5df1f7f';
+import {makeRepeats} from './repeat-ui.js?v=20261216-six-1-r37-11baef0892-c7759662-p5df1f7f';
+import {kinds,labels,jst,dayKey,defaults,gateTimes,timetable,SessionQueue,windowMs,minuteStart} from './schedule.js?v=20261216-six-1-r37-11baef0892-c7759662-p5df1f7f';
+import {buildPlan,temporaryNoticeIssue,availableDelays,maxDelayMinutes,connectionDirection,arrivalApologyMinutes,languages,validLanguage,freeVoiceLabels,validFreeLanguage,freePlan,freightPlan,hasDirection} from './planner.js?v=20261216-six-1-r37-11baef0892-c7759662-p5df1f7f';
+import {gateWaitPlan,gateWaitTitle,makeGateWait} from './gate-wait.js?v=20261216-six-1-r37-11baef0892-c7759662-p5df1f7f';
+import {icon} from './icons.js?v=20261216-six-1-r37-11baef0892-c7759662-p5df1f7f';
+const previousFreeIds={"3f1fd87e59478777": "b5be51675189045a", "541aac9a61238c4c": "ecef4531551088f4", "2b2bb17404a5918b": "0102fd77782c3c1a", "f72896ba465bfca0": "d4f4019b98bbebdb", "0063ea047db207e4": "61ebbe8011f3723e", "192a5166789dff7e": "07a14813991b2c63", "894ec7bc5386f2af": "eba1f93df9874e3d", "cad01334b5bd9692": "a23cd5f649cec6cc", "46c081fec86b9eb2": "95e934075bd97022", "78b89853d96181ef": "83550d0cd6f16ad6", "4dc4d95999e3d089": "de802fe27f5dfad2", "3955ef7f8ef8ae84": "a397f9905a52e60b", "6853f65447192d02": "cb0ec35ca345e08b", "60135752f26a1399": "837a8f8992831a34", "752f856727232c8c": "60135752f26a1399", "a1c8d11c716bb501": "541aac9a61238c4c", "b4647bbe6c65f1af": "0063ea047db207e4", "699dc2a70d6fa2ec": "192a5166789dff7e", "05a3732c73653782": "78b89853d96181ef", "4d0d4a4aec9e8e51": "4dc4d95999e3d089", "d187a7128aa83aef": "894ec7bc5386f2af", "f534379c2bc3e156": "5564f5c046d58bfb", "9f8268125875f6b8": "dccaa5c4bf78a32c", "4dfcb49c274de37d": "26106fdc861ae31c", "84856e3bf6a74640": "3955ef7f8ef8ae84", "6da003aaf7729ada": "3f1fd87e59478777", "8044111dc17b3950": "6601ddd38f6efb9f", "95b3a8557602185b": "6853f65447192d02", "46005728b96af37b": "752f856727232c8c"};
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(act,txt,ic='',cls='',attrs='')=>`<button type="button" data-do="${act}" class="${cls}" ${attrs}>${ic?icon(ic):''}${txt}</button>`;
@@ -259,7 +259,7 @@ async function restore(){
       try{gateTimes(t,c.times)}catch{c.times={};review=true}
     }
     for(const item of [...cat.free,...cat.manual]){
-      const lang=old.freeLanguages?.[item.id] ?? old.freeLanguages?.[previousFreeIds[item.id]];
+      const lang=(() => { const visited = new Set(); for (let id = item.id; id && !visited.has(id); id = previousFreeIds[id]) { visited.add(id); const langs = old.freeLanguages?.[id]; if (langs != null) return langs; } })();
       if(validFreeLanguage(lang))freeLanguages[item.id]=lang;
       else if(lang!==undefined)review=true;
     }
@@ -1049,8 +1049,8 @@ function itemLanguage(item){
 // These two recordings explicitly name one platform in all six languages.
 // Bind only the reviewed audio, never a similarly titled upload.
 const recordedTransfers=new Map([
-  ['3f1fd87e59478777',{id:'2943D',from:'11D',time:'14:45',platform:4}],
-  ['6601ddd38f6efb9f',{id:'12D',time:'14:37',platform:1}]
+  ['6da003aaf7729ada',{id:'2943D',from:'11D',time:'14:45',platform:4}],
+  ['8044111dc17b3950',{id:'12D',time:'14:37',platform:1}]
 ]);
 function hiddenTransfer(item){
   const rec=recordedTransfers.get(item?.id);
@@ -1601,7 +1601,7 @@ async function extension(name,expectedVersion=version){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r32',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r37-11baef0892-c7759662-p5df1f7f',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return expectedVersion===null||data.version===expectedVersion?data:null;
@@ -1613,7 +1613,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r32',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r37-11baef0892-c7759662-p5df1f7f',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));

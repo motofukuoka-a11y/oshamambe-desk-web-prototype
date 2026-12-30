@@ -389,7 +389,7 @@ export function buildPlan(catalog, trainId, kind, config = {}, lang) {
       else if (transferCount && id === catalog.transfer.intro[language]) gapMs = 130;
       else if (transferCount && codes[i-1] === catalog.transfer.intro[language]) gapMs = 200;
       else gapMs = 90;
-      tracks.push({id, gapMs, en, roomEdges:delayJoin && plan.contextEdges && room.has(id)});
+      tracks.push({id, gapMs, en, roomEdges:delayJoin && (plan.contextEdges || i === 1) && room.has(id)});
     });
   }
 
