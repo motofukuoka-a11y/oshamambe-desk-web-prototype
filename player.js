@@ -283,15 +283,20 @@ async function deadline(promise, ms, message) {
   } finally { clearTimeout(timer); }
 }
 
-async function download(asset) {
-  const url = new URL(asset.file, import.meta.url);
+// Only manually selected fixed material may use the sibling Pages library.
+async function download(asset, depot = 0) {
+  if (depot !== 0 && depot !== 1) throw storedError();
+  if (depot && (!/^[0-9a-f]{64}$/.test(asset.sha256) ||
+      !/^audio\/([0-9a-f]{2})\/\1[0-9a-f]{14}\.(?:flac|odr)$/.test(asset.file))) throw storedError();
+  const base = depot ? new URL('../oshamambe-desk-materials/', import.meta.url) : import.meta.url;
+  const url = new URL(asset.file, base);
   if(asset.sha256) url.searchParams.set('audio',asset.sha256.slice(0,16));
   if (url.origin !== location.origin) throw Error('音声の保存先が正しくありません。');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   let bytes;
   try {
-    const res = await fetch(url, {signal:controller.signal, credentials:'same-origin'});
+    const res = await fetch(url, {signal:controller.signal, credentials:'same-origin', redirect:'error'});
     if (!res.ok) throw Error();
     bytes = await res.arrayBuffer();
     if (asset.bytes && bytes.byteLength !== asset.bytes) throw Error();
@@ -434,13 +439,13 @@ export class Player {
     if (!local && (Object.hasOwn(entry,'store') || entry.codec==='odr37' || entry.file==='about:blank')) {
       if (!validStoredDescriptor(id,entry)) throw storedError();
       // download authenticates storage length and SHA-256 before any decoding.
-      const packed = await download({file:entry.store,bytes:entry.bytes,sha256:entry.sha256});
+      const packed = await download({file:entry.store,bytes:entry.bytes,sha256:entry.sha256},entry.depot);
       const restored = await restoreStored(id,entry,packed);
       return this._rememberSamples(id,restored);
     }
     if (!local && (typeof entry.file!=='string' || !/^audio\/[0-9a-f]{2}\/[0-9a-f]{16}\.(flac|mp3)$/.test(entry.file)))
       throw storedError();
-    const bytes = local ? await entry.file.arrayBuffer() : await download(entry);
+    const bytes = local ? await entry.file.arrayBuffer() : await download(entry,entry.depot);
     if (storedMagic(bytes)) throw storedError();
     const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!Offline) throw Error('このブラウザでは音声を処理できません。');
