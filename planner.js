@@ -88,10 +88,10 @@ export function freePlan(catalog, item, lang) {
 
 // Use the reviewed free recordings for all expresses on their normal platforms.
 // Their spoken platforms are fixed. Never substitute the other direction.
-const hakodate = {platform:1, dest:'函館', voice:'cad01334b5bd9692',
-  clips:{ja:'09a58cb1568f2cd0', en:'2f59b51967dc07d0', zh:'8bc83288ace94d55', fr:'82f7ee62682ee280', ko:'9dcdf7703364cace', vi:'c57323a7660affcb'}};
-const sapporo = {platform:2, dest:'札幌', voice:'46c081fec86b9eb2',
-  clips:{ja:'7faf9b0c0a302c2e', en:'1cc849a4088604b5', zh:'82d77bfbc04b0a12', fr:'d6447b6c14eee543', ko:'d7080bf8f9f276ab', vi:'562a3c2a89cf3888'}};
+const hakodate = {platform:1, dest:'函館', voice:'c0912b4022a70718',
+  clips:{ja:'49b4d97fdde2a0f0', en:'2f59b51967dc07d0', zh:'8bc83288ace94d55', fr:'82f7ee62682ee280', ko:'9dcdf7703364cace', vi:'c57323a7660affcb'}};
+const sapporo = {platform:2, dest:'札幌', voice:'467b959cf80cfa3d',
+  clips:{ja:'10584278df85cbe6', en:'1cc849a4088604b5', zh:'82d77bfbc04b0a12', fr:'d6447b6c14eee543', ko:'d7080bf8f9f276ab', vi:'562a3c2a89cf3888'}};
 export function hasDirection(train) {
   return !!train && !train.terminal && Number.isInteger(train.num) && train.num>0 &&
     ['函館','札幌'].includes(train.dest) && (train.id===train.num+'D'||train.temporary===true);
