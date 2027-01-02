@@ -1176,7 +1176,7 @@ function folderOf(item){
     if(/札幌|さっぽろ/.test(title))return '札幌行き乗車口案内';
     if(/函館|はこだて/.test(title))return '函館行き乗車口案内';
   }
-  if(title.startsWith('運休・代替乗車案内|'))return '運休・代替乗車案内';
+  if(title.startsWith('運休・代替乗車案内|')||title==='大雪による一部運休と運行見込み')return '運休・代替乗車案内';
   if(title.includes('貨物'))return '貨物注意放送';
   if(/乗り?換え?|乗りかえ/.test(title))return '乗り換え案内';
   if(/遅れ|遅延|運転見合|改札開始まで/.test(title))return '遅れ案内';
@@ -1626,7 +1626,7 @@ async function extension(name,expectedVersion=version){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const r=await fetch('./'+name+'.json?v='+version+'-r48-5d329aad3379',{cache:'no-cache',signal:controller.signal});
+    const r=await fetch('./'+name+'.json?v='+version+'-r51-58b32fe6194d',{cache:'no-cache',signal:controller.signal});
     if(!r.ok)return null;
     const data=await r.json();
     return expectedVersion===null||data.version===expectedVersion?data:null;
@@ -1638,7 +1638,7 @@ async function boot(){
   $('meters').innerHTML=[12,24,15,33,45,19,30,22,10].map(h=>`<i style="height:${h}px"></i>`).join('');
   paintClock();
   [cat,assets]=await Promise.all(['catalog','assets'].map(async name=>{
-    const r=await fetch('./'+name+'.json?v='+version+'-r48-5d329aad3379',{cache:'no-cache'});
+    const r=await fetch('./'+name+'.json?v='+version+'-r51-58b32fe6194d',{cache:'no-cache'});
     if(!r.ok)throw Error('登録データを取得できませんでした。');
     return r.json();
   }));
